@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Applications - Placement Portal</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body>
+
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/student/dashboard}">
+                🎓 Placement Portal
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/student/dashboard}">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/student/jobs}">Browse Jobs</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" th:href="@{/student/applications}">My Applications</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/student/profile}">Profile</a>
+                    </li>
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-outline-light btn-sm" th:href="@{/student/logout}">Logout</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="page-header">
+        <div class="container">
+            <h1>My Applications</h1>
+            <p>Track the status of all your job applications</p>
+        </div>
+    </div>
+
+    <div class="container mb-5">
+
+        <!-- Flash Messages -->
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Application Count -->
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h5 class="fw-bold mb-0">
+                Your Applications
+                <span class="badge bg-primary ms-2" th:text="${applications.size()}">0</span>
+            </h5>
+            <a th:href="@{/student/jobs}" class="btn btn-outline-primary btn-sm">
+                + Browse More Jobs
+            </a>
+        </div>
+
+        <!-- Empty State -->
+        <div th:if="${applications.isEmpty()}" class="empty-state">
+            <div style="font-size: 3rem; opacity: 0.3;">📭</div>
+            <h5 class="mt-3">No Applications Yet</h5>
+            <p class="text-muted">You have not applied for any jobs yet.</p>
+            <a th:href="@{/student/jobs}" class="btn btn-primary mt-2">
+                Browse Available Jobs
+            </a>
+        </div>
+
+        <!-- Applications Table -->
+        <div th:unless="${applications.isEmpty()}" class="card">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">#</th>
+                                <th>Job Title</th>
+                                <th>Company</th>
+                                <th>Location</th>
+                                <th>Applied On</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="app, iterStat : ${applications}">
+                                <td class="ps-4 text-muted" th:text="${iterStat.count}">1</td>
+                                <td>
+                                    <span class="fw-semibold" th:text="${app.job.jobTitle}">Job Title</span>
+                                </td>
+                                <td th:text="${app.job.company.name}">Company</td>
+                                <td class="text-muted" th:text="${app.job.location}">Location</td>
+                                <td th:text="${#temporals.format(app.applicationDate, 'dd MMM yyyy')}">
+                                    01 Jan 2026
+                                </td>
+                                <td>
+                                    <!-- APPLIED -->
+                                    <span th:if="${app.status.name() == 'APPLIED'}"
+                                        class="badge badge-applied px-3 py-2">
+                                        Applied
+                                    </span>
+                                    <!-- SHORTLISTED -->
+                                    <span th:if="${app.status.name() == 'SHORTLISTED'}"
+                                        class="badge badge-shortlisted px-3 py-2">
+                                        Shortlisted
+                                    </span>
+                                    <!-- SELECTED -->
+                                    <span th:if="${app.status.name() == 'SELECTED'}"
+                                        class="badge badge-selected px-3 py-2">
+                                        ✅ Selected
+                                    </span>
+                                    <!-- REJECTED -->
+                                    <span th:if="${app.status.name() == 'REJECTED'}"
+                                        class="badge badge-rejected px-3 py-2">
+                                        Rejected
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Status Legend -->
+        <div th:unless="${applications.isEmpty()}" class="mt-4">
+            <p class="text-muted small fw-semibold mb-2">Status Guide:</p>
+            <div class="d-flex flex-wrap gap-2">
+                <span class="badge badge-applied px-3 py-2">Applied</span>
+                <span class="badge badge-shortlisted px-3 py-2">Shortlisted</span>
+                <span class="badge badge-selected px-3 py-2">✅ Selected</span>
+                <span class="badge badge-rejected px-3 py-2">Rejected</span>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-3">
+        <div class="container text-center">
+            <p class="mb-0 text-muted small">🎓 Placement Management System</p>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
