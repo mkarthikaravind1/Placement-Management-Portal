@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Placement Portal</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body>
+
+    <div class="d-flex">
+
+        <!-- Sidebar -->
+        <div class="admin-sidebar d-none d-lg-flex flex-column" style="width: 240px; min-width: 240px;">
+            <a class="sidebar-brand" th:href="@{/admin/dashboard}">
+                🎓 Placement Admin
+            </a>
+            <nav class="nav flex-column mt-2">
+                <a class="nav-link active" th:href="@{/admin/dashboard}">
+                    📊 Dashboard
+                </a>
+                <a class="nav-link" th:href="@{/admin/students}">
+                    👥 Students
+                </a>
+                <a class="nav-link" th:href="@{/admin/companies}">
+                    🏢 Companies
+                </a>
+                <a class="nav-link" th:href="@{/admin/jobs}">
+                    💼 Jobs
+                </a>
+                <a class="nav-link" th:href="@{/admin/applications}">
+                    📋 Applications
+                </a>
+                <hr style="border-color: rgba(255,255,255,0.1); margin: 0.5rem 1rem;">
+                <a class="nav-link text-danger" th:href="@{/admin/logout}">
+                    🚪 Logout
+                </a>
+            </nav>
+        </div>
+
+        <!-- Main Content -->
+        <div class="flex-grow-1">
+
+            <!-- Top Navbar (mobile) -->
+            <nav class="navbar navbar-expand-lg navbar-dark bg-dark d-lg-none">
+                <div class="container-fluid">
+                    <a class="navbar-brand" th:href="@{/admin/dashboard}">
+                        🎓 Placement Admin
+                    </a>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mobileNav">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                    <div class="collapse navbar-collapse" id="mobileNav">
+                        <ul class="navbar-nav ms-auto">
+                            <li class="nav-item">
+                                <a class="nav-link" th:href="@{/admin/dashboard}">Dashboard</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" th:href="@{/admin/students}">Students</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" th:href="@{/admin/companies}">Companies</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" th:href="@{/admin/jobs}">Jobs</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" th:href="@{/admin/applications}">Applications</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link text-danger" th:href="@{/admin/logout}">Logout</a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <div class="container-fluid px-4">
+                    <h1>Dashboard</h1>
+                    <p th:text="'Welcome back, ' + ${adminName} + '!'">Welcome back!</p>
+                </div>
+            </div>
+
+            <div class="container-fluid px-4 mb-5">
+
+                <!-- Flash Messages -->
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <!-- Statistics Cards -->
+                <div class="row g-4 mb-5">
+
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="stat-card stat-bg-blue">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-number" th:text="${totalStudents}">0</div>
+                                    <div class="stat-label">Total Students</div>
+                                </div>
+                                <div class="stat-icon">👥</div>
+                            </div>
+                            <div class="mt-3">
+                                <a th:href="@{/admin/students}" class="text-white text-decoration-none small">
+                                    View all →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="stat-card stat-bg-green">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-number" th:text="${totalCompanies}">0</div>
+                                    <div class="stat-label">Total Companies</div>
+                                </div>
+                                <div class="stat-icon">🏢</div>
+                            </div>
+                            <div class="mt-3">
+                                <a th:href="@{/admin/companies}" class="text-white text-decoration-none small">
+                                    View all →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="stat-card stat-bg-orange">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-number" th:text="${totalJobs}">0</div>
+                                    <div class="stat-label">Total Jobs</div>
+                                </div>
+                                <div class="stat-icon">💼</div>
+                            </div>
+                            <div class="mt-3">
+                                <a th:href="@{/admin/jobs}" class="text-white text-decoration-none small">
+                                    View all →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-xl-3">
+                        <div class="stat-card stat-bg-purple">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="stat-number" th:text="${totalApplications}">0</div>
+                                    <div class="stat-label">Total Applications</div>
+                                </div>
+                                <div class="stat-icon">📋</div>
+                            </div>
+                            <div class="mt-3">
+                                <a th:href="@{/admin/applications}" class="text-white text-decoration-none small">
+                                    View all →
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Quick Actions -->
+                <h5 class="fw-bold mb-3">Quick Actions</h5>
+                <div class="row g-3">
+
+                    <div class="col-md-3">
+                        <a th:href="@{/admin/companies/new}" class="text-decoration-none">
+                            <div class="card p-3 text-center h-100">
+                                <div style="font-size: 2rem;">🏢</div>
+                                <div class="fw-semibold mt-2">Add Company</div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div class="col-md-3">
+                        <a th:href="@{/admin/jobs/new}" class="text-decoration-none">
+                            <div class="card p-3 text-center h-100">
+                                <div style="font-size: 2rem;">💼</div>
+                                <div class="fw-semibold mt-2">Add Job</div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div class="col-md-3">
+                        <a th:href="@{/admin/students}" class="text-decoration-none">
+                            <div class="card p-3 text-center h-100">
+                                <div style="font-size: 2rem;">👥</div>
+                                <div class="fw-semibold mt-2">View Students</div>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div class="col-md-3">
+                        <a th:href="@{/admin/applications}" class="text-decoration-none">
+                            <div class="card p-3 text-center h-100">
+                                <div style="font-size: 2rem;">📋</div>
+                                <div class="fw-semibold mt-2">Manage Applications</div>
+                            </div>
+                        </a>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
