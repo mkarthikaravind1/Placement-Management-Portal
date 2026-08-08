@@ -18,10 +18,10 @@ WHERE NOT EXISTS (
 -- Students
 -- =====================================================
 INSERT INTO students (roll_number, name, email, password, phone, department, cgpa)
-SELECT '21CSE001', 'Arjun Kumar', 'arjun@student.com', 'student123',
+SELECT '24BCS124', 'Karthik Aravind M', 'karthikaravindm@student.com', 'student123',
        '9876543210', 'Computer Science Engineering', 8.7
 WHERE NOT EXISTS (
-    SELECT 1 FROM students WHERE roll_number = '21CSE001'
+    SELECT 1 FROM students WHERE roll_number = '24BCS124'
 );
 
 INSERT INTO students (roll_number, name, email, password, phone, department, cgpa)
