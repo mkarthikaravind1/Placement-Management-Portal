@@ -54,6 +54,10 @@ public class ApplicationService {
         return applicationRepository.findByStudent(student);
     }
 
+    public List<Application> findByStudentWithDetails(Student student) {
+        return applicationRepository.findByStudentWithDetails(student);
+    }
+
     // Get all applications (for admin view)
     public List<Application> findAll() {
         return applicationRepository.findAll();

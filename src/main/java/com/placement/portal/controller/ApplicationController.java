@@ -41,8 +41,8 @@ public class ApplicationController {
             return "redirect:/student/login";
         }
         Student student = studentOpt.get();
-        model.addAttribute("applications",
-                applicationService.findByStudent(student));
+        // NEW — call the eager-loading version
+        model.addAttribute("applications", applicationService.findByStudentWithDetails(student));
         return "student/applications";
     }
 

@@ -277,7 +277,7 @@ src/
 ├── data.sql
 ├── static/
 │ └── css/
-│ └── style.css
+│ └── styles.css
 └── templates/
 ├── index.html
 ├── student/
