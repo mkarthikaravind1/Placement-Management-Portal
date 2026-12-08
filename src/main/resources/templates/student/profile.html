@@ -70,7 +70,7 @@
 
                         <!-- Avatar -->
                         <div class="text-center mb-4">
-                            <div class="profile-avatar" th:text="${#strings.substring(student.name, 0, 1)}">
+                            <div class="profile-avatar" th:text="${#strings.isEmpty(student.name)} ? '?' : ${#strings.toUpperCase(#strings.substring(student.name, 0, 1))}">
                                 K
                             </div>
                             <h4 class="fw-bold mb-0" th:text="${student.name}">Student Name</h4>
@@ -113,7 +113,8 @@
 
                         <!-- Note about non-editable fields -->
                         <p class="text-muted small mb-3">
-                            ℹ️ Roll number and email address cannot be changed.
+                            ℹ️ Roll number, email address and CGPA cannot be changed here.
+                            Contact the placement office to correct your CGPA.
                         </p>
 
                         <!-- Edit Button -->

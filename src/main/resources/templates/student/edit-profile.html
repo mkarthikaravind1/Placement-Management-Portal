@@ -100,16 +100,16 @@
                                 <div class="col-md-6">
                                     <label for="phone" class="form-label">Phone Number</label>
                                     <input type="tel" class="form-control" id="phone" name="phone"
-                                        th:value="${student.phone}" required>
+                                        th:value="${student.phone}" pattern="\d{10}"
+                                        title="Enter a 10-digit phone number" required>
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="cgpa" class="form-label">
+                                    <div class="form-label">
                                         CGPA
-                                        <span class="text-muted small">(0.0 - 10.0)</span>
-                                    </label>
-                                    <input type="number" class="form-control" id="cgpa" name="cgpa"
-                                        th:value="${student.cgpa}" step="0.01" min="0.0" max="10.0" required>
+                                        <span class="text-muted small">(updated by the placement office)</span>
+                                    </div>
+                                    <div class="form-control bg-light text-muted" th:text="${student.cgpa}">8.5</div>
                                 </div>
 
                                 <div class="col-12">

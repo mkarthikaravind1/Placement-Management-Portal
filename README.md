@@ -41,7 +41,8 @@ from a central admin dashboard.
 - A student must meet the minimum CGPA requirement to apply
 - A student cannot apply after the job deadline
 - Students can only see their own applications
-- Admin and student sessions are fully separate
+- Students cannot change their own CGPA (only the admin can, from the Students page)
+- Admin and student logins are kept separate (logging out of one does not log out the other)
 
 ---
 
@@ -348,7 +349,8 @@ src/
 ## Notes for Viva
 
 - Authentication is session-based using `HttpSession` — no Spring Security
-- Passwords are stored in plain text — acceptable for a college project
+- Passwords are hashed with BCrypt (`spring-security-crypto`); any plain-text password
+  (e.g. the sample rows from `data.sql`) is hashed automatically on startup by `PasswordMigrationRunner`
 - No Lombok — all getters, setters, and constructors are written explicitly
 - Business rules (CGPA check, deadline check, duplicate application check)
   are enforced in `ApplicationService.java`

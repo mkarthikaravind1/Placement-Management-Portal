@@ -4,6 +4,7 @@ import com.placement.portal.entity.Application;
 import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Student;
 import com.placement.portal.repository.ApplicationRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -45,13 +46,14 @@ public class ApplicationService {
                 LocalDate.now(),
                 Application.Status.APPLIED);
 
-        applicationRepository.save(application);
+        try {
+            // saveAndFlush runs the INSERT now, so the unique (student_id, job_id)
+            // constraint catches two simultaneous requests (e.g. a double-click).
+            applicationRepository.saveAndFlush(application);
+        } catch (DataIntegrityViolationException e) {
+            return "You have already applied for this job";
+        }
         return "success";
-    }
-
-    // Get all applications by a specific student
-    public List<Application> findByStudent(Student student) {
-        return applicationRepository.findByStudent(student);
     }
 
     public List<Application> findByStudentWithDetails(Student student) {
@@ -83,6 +85,11 @@ public class ApplicationService {
         application.setStatus(newStatus);
         applicationRepository.save(application);
         return "success";
+    }
+
+    // Count all applications (admin dashboard)
+    public long countAll() {
+        return applicationRepository.count();
     }
 
     // Count total applications by a student

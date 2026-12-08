@@ -25,10 +25,12 @@ public class Student {
     private String email;
 
     @NotBlank(message = "Password is required")
+    @Size(min = 6, message = "Password must be at least 6 characters")
     @Column(nullable = false)
     private String password;
 
     @NotBlank(message = "Phone is required")
+    @Pattern(regexp = "\\d{10}", message = "Phone number must be exactly 10 digits")
     @Column(nullable = false)
     private String phone;
 

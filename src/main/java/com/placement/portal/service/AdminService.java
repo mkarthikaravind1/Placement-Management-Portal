@@ -2,6 +2,7 @@ package com.placement.portal.service;
 
 import com.placement.portal.entity.Admin;
 import com.placement.portal.repository.AdminRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
@@ -10,21 +11,17 @@ import java.util.Optional;
 public class AdminService {
 
     private final AdminRepository adminRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public AdminService(AdminRepository adminRepository) {
+    public AdminService(AdminRepository adminRepository, PasswordEncoder passwordEncoder) {
         this.adminRepository = adminRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // Login - returns the admin if credentials match, empty otherwise
     public Optional<Admin> login(String email, String password) {
-        Optional<Admin> adminOpt = adminRepository.findByEmail(email);
-        if (adminOpt.isPresent()) {
-            Admin admin = adminOpt.get();
-            if (admin.getPassword().equals(password)) {
-                return Optional.of(admin);
-            }
-        }
-        return Optional.empty();
+        return adminRepository.findByEmail(email)
+                .filter(admin -> passwordEncoder.matches(password, admin.getPassword()));
     }
 
     // Get admin by ID

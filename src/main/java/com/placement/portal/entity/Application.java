@@ -1,11 +1,17 @@
 package com.placement.portal.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "applications")
+@Table(name = "applications",
+        // A student can apply to a given job only once - enforced by the database too,
+        // so a double-click on "Apply" cannot create two rows.
+        uniqueConstraints = @UniqueConstraint(name = "uk_applications_student_job",
+                columnNames = { "student_id", "job_id" }))
 public class Application {
 
     public enum Status {
@@ -20,10 +26,12 @@ public class Application {
     private Long id;
 
     @ManyToOne
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "student_id", nullable = false)
     private Student student;
 
     @ManyToOne
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "job_id", nullable = false)
     private Job job;
 

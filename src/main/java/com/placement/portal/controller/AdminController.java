@@ -9,12 +9,17 @@ import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.CompanyService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.StudentService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 @Controller
@@ -39,6 +44,13 @@ public class AdminController {
         this.applicationService = applicationService;
     }
 
+    // Forms must never set the primary key or the company object directly:
+    // the id comes from the URL and the company from the companyId dropdown.
+    @InitBinder({ "company", "job" })
+    public void initBinder(WebDataBinder binder) {
+        binder.setDisallowedFields("id", "company");
+    }
+
     // Helper: check if admin is logged in
     private boolean isAdminLoggedIn(HttpSession session) {
         return session.getAttribute("adminId") != null;
@@ -54,10 +66,13 @@ public class AdminController {
     @PostMapping("/login")
     public String login(@RequestParam String email,
             @RequestParam String password,
+            HttpServletRequest request,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
-        Optional<Admin> adminOpt = adminService.login(email, password);
+        Optional<Admin> adminOpt = adminService.login(email.trim(), password);
         if (adminOpt.isPresent()) {
+            // Issue a new session id after login (prevents session fixation)
+            request.changeSessionId();
             session.setAttribute("adminId", adminOpt.get().getId());
             session.setAttribute("adminName", adminOpt.get().getName());
             return "redirect:/admin/dashboard";
@@ -68,9 +83,12 @@ public class AdminController {
 
     // --- Logout ---
 
+    // Only remove the admin's own attributes, so a student logged in
+    // in the same browser is not logged out as well.
     @GetMapping("/logout")
     public String logout(HttpSession session) {
-        session.invalidate();
+        session.removeAttribute("adminId");
+        session.removeAttribute("adminName");
         return "redirect:/";
     }
 
@@ -82,10 +100,10 @@ public class AdminController {
             return "redirect:/admin/login";
         }
         model.addAttribute("adminName", session.getAttribute("adminName"));
-        model.addAttribute("totalStudents", studentService.findAll().size());
-        model.addAttribute("totalCompanies", companyService.findAll().size());
-        model.addAttribute("totalJobs", jobService.findAll().size());
-        model.addAttribute("totalApplications", applicationService.findAll().size());
+        model.addAttribute("totalStudents", studentService.count());
+        model.addAttribute("totalCompanies", companyService.count());
+        model.addAttribute("totalJobs", jobService.count());
+        model.addAttribute("totalApplications", applicationService.countAll());
         return "admin/dashboard";
     }
 
@@ -98,6 +116,24 @@ public class AdminController {
         }
         model.addAttribute("students", studentService.findAll());
         return "admin/students";
+    }
+
+    // Only the admin can change a student's CGPA (students cannot edit it themselves)
+    @PostMapping("/students/{id}/cgpa")
+    public String updateStudentCgpa(@PathVariable Long id,
+            @RequestParam Double cgpa,
+            HttpSession session,
+            RedirectAttributes redirectAttributes) {
+        if (!isAdminLoggedIn(session)) {
+            return "redirect:/admin/login";
+        }
+        String result = studentService.updateCgpa(id, cgpa);
+        if (result.equals("success")) {
+            redirectAttributes.addFlashAttribute("success", "CGPA updated successfully");
+        } else {
+            redirectAttributes.addFlashAttribute("error", result);
+        }
+        return "redirect:/admin/students";
     }
 
     // --- Companies ---
@@ -116,23 +152,22 @@ public class AdminController {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        model.addAttribute("company", new Company());
-        model.addAttribute("formAction", "/admin/companies/save");
-        model.addAttribute("pageTitle", "Add Company");
-        return "admin/company-form";
+        return companyForm(model, new Company(), "/admin/companies/save", "Add Company");
     }
 
     @PostMapping("/companies/save")
-    public String saveCompany(@RequestParam String name,
-            @RequestParam String email,
-            @RequestParam String location,
-            @RequestParam String description,
+    public String saveCompany(@Valid @ModelAttribute("company") Company company,
+            BindingResult result,
             HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        Company company = new Company(name, email, location, description);
+        if (result.hasErrors()) {
+            model.addAttribute("error", ValidationMessages.join(result));
+            return companyForm(model, company, "/admin/companies/save", "Add Company");
+        }
         companyService.save(company);
         redirectAttributes.addFlashAttribute("success", "Company added successfully");
         return "redirect:/admin/companies";
@@ -151,19 +186,15 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Company not found");
             return "redirect:/admin/companies";
         }
-        model.addAttribute("company", companyOpt.get());
-        model.addAttribute("formAction", "/admin/companies/update/" + id);
-        model.addAttribute("pageTitle", "Edit Company");
-        return "admin/company-form";
+        return companyForm(model, companyOpt.get(), "/admin/companies/update/" + id, "Edit Company");
     }
 
     @PostMapping("/companies/update/{id}")
     public String updateCompany(@PathVariable Long id,
-            @RequestParam String name,
-            @RequestParam String email,
-            @RequestParam String location,
-            @RequestParam String description,
+            @Valid @ModelAttribute("company") Company form,
+            BindingResult result,
             HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
@@ -173,26 +204,42 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Company not found");
             return "redirect:/admin/companies";
         }
+        if (result.hasErrors()) {
+            model.addAttribute("error", ValidationMessages.join(result));
+            return companyForm(model, form, "/admin/companies/update/" + id, "Edit Company");
+        }
         Company company = companyOpt.get();
-        company.setName(name);
-        company.setEmail(email);
-        company.setLocation(location);
-        company.setDescription(description);
+        company.setName(form.getName());
+        company.setEmail(form.getEmail());
+        company.setLocation(form.getLocation());
+        company.setDescription(form.getDescription());
         companyService.save(company);
         redirectAttributes.addFlashAttribute("success", "Company updated successfully");
         return "redirect:/admin/companies";
     }
 
-    @GetMapping("/companies/delete/{id}")
+    // POST (not GET) so a link, prefetch or crawler can never delete data
+    @PostMapping("/companies/delete/{id}")
     public String deleteCompany(@PathVariable Long id,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        companyService.deleteById(id);
-        redirectAttributes.addFlashAttribute("success", "Company deleted successfully");
+        if (companyService.deleteById(id)) {
+            redirectAttributes.addFlashAttribute("success",
+                    "Company deleted successfully, along with its jobs and applications");
+        } else {
+            redirectAttributes.addFlashAttribute("error", "Company not found");
+        }
         return "redirect:/admin/companies";
+    }
+
+    private String companyForm(Model model, Company company, String formAction, String pageTitle) {
+        model.addAttribute("company", company);
+        model.addAttribute("formAction", formAction);
+        model.addAttribute("pageTitle", pageTitle);
+        return "admin/company-form";
     }
 
     // --- Jobs ---
@@ -211,33 +258,28 @@ public class AdminController {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        model.addAttribute("job", new Job());
-        model.addAttribute("companies", companyService.findAll());
-        model.addAttribute("formAction", "/admin/jobs/save");
-        model.addAttribute("pageTitle", "Add Job");
-        return "admin/job-form";
+        return jobForm(model, new Job(), "/admin/jobs/save", "Add Job");
     }
 
     @PostMapping("/jobs/save")
-    public String saveJob(@RequestParam String jobTitle,
-            @RequestParam String description,
-            @RequestParam String location,
-            @RequestParam String salary,
-            @RequestParam Double minimumCgpa,
-            @RequestParam String deadline,
-            @RequestParam Long companyId,
+    public String saveJob(@Valid @ModelAttribute("job") Job job,
+            BindingResult result,
+            @RequestParam(required = false) Long companyId,
             HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        Optional<Company> companyOpt = companyService.findById(companyId);
-        if (companyOpt.isEmpty()) {
-            redirectAttributes.addFlashAttribute("error", "Selected company not found");
-            return "redirect:/admin/jobs/new";
+        Optional<Company> companyOpt = companyId == null ? Optional.empty()
+                : companyService.findById(companyId);
+        companyOpt.ifPresent(job::setCompany);
+
+        String error = jobErrors(result, companyOpt, job, true);
+        if (error != null) {
+            model.addAttribute("error", error);
+            return jobForm(model, job, "/admin/jobs/save", "Add Job");
         }
-        Job job = new Job(jobTitle, description, location, salary,
-                minimumCgpa, java.time.LocalDate.parse(deadline), companyOpt.get());
         jobService.save(job);
         redirectAttributes.addFlashAttribute("success", "Job added successfully");
         return "redirect:/admin/jobs";
@@ -256,23 +298,16 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Job not found");
             return "redirect:/admin/jobs";
         }
-        model.addAttribute("job", jobOpt.get());
-        model.addAttribute("companies", companyService.findAll());
-        model.addAttribute("formAction", "/admin/jobs/update/" + id);
-        model.addAttribute("pageTitle", "Edit Job");
-        return "admin/job-form";
+        return jobForm(model, jobOpt.get(), "/admin/jobs/update/" + id, "Edit Job");
     }
 
     @PostMapping("/jobs/update/{id}")
     public String updateJob(@PathVariable Long id,
-            @RequestParam String jobTitle,
-            @RequestParam String description,
-            @RequestParam String location,
-            @RequestParam String salary,
-            @RequestParam Double minimumCgpa,
-            @RequestParam String deadline,
-            @RequestParam Long companyId,
+            @Valid @ModelAttribute("job") Job form,
+            BindingResult result,
+            @RequestParam(required = false) Long companyId,
             HttpSession session,
+            Model model,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
@@ -282,34 +317,75 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Job not found");
             return "redirect:/admin/jobs";
         }
-        Optional<Company> companyOpt = companyService.findById(companyId);
-        if (companyOpt.isEmpty()) {
-            redirectAttributes.addFlashAttribute("error", "Selected company not found");
-            return "redirect:/admin/jobs/edit/" + id;
+        Optional<Company> companyOpt = companyId == null ? Optional.empty()
+                : companyService.findById(companyId);
+        companyOpt.ifPresent(form::setCompany);
+
+        // An existing job may keep a past deadline (e.g. editing a closed job's description)
+        String error = jobErrors(result, companyOpt, form, false);
+        if (error != null) {
+            model.addAttribute("error", error);
+            return jobForm(model, form, "/admin/jobs/update/" + id, "Edit Job");
         }
         Job job = jobOpt.get();
-        job.setJobTitle(jobTitle);
-        job.setDescription(description);
-        job.setLocation(location);
-        job.setSalary(salary);
-        job.setMinimumCgpa(minimumCgpa);
-        job.setDeadline(java.time.LocalDate.parse(deadline));
+        job.setJobTitle(form.getJobTitle());
+        job.setDescription(form.getDescription());
+        job.setLocation(form.getLocation());
+        job.setSalary(form.getSalary());
+        job.setMinimumCgpa(form.getMinimumCgpa());
+        job.setDeadline(form.getDeadline());
         job.setCompany(companyOpt.get());
         jobService.save(job);
         redirectAttributes.addFlashAttribute("success", "Job updated successfully");
         return "redirect:/admin/jobs";
     }
 
-    @GetMapping("/jobs/delete/{id}")
+    // POST (not GET) so a link, prefetch or crawler can never delete data
+    @PostMapping("/jobs/delete/{id}")
     public String deleteJob(@PathVariable Long id,
             HttpSession session,
             RedirectAttributes redirectAttributes) {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        jobService.deleteById(id);
-        redirectAttributes.addFlashAttribute("success", "Job deleted successfully");
+        if (jobService.deleteById(id)) {
+            redirectAttributes.addFlashAttribute("success",
+                    "Job deleted successfully, along with its applications");
+        } else {
+            redirectAttributes.addFlashAttribute("error", "Job not found");
+        }
         return "redirect:/admin/jobs";
+    }
+
+    // Returns a combined error message, or null if the job form is valid
+    private String jobErrors(BindingResult result, Optional<Company> companyOpt,
+            Job job, boolean isNew) {
+        StringBuilder errors = new StringBuilder();
+        if (result.hasErrors()) {
+            errors.append(ValidationMessages.join(result));
+        }
+        if (companyOpt.isEmpty()) {
+            append(errors, "Please select a valid company");
+        }
+        if (isNew && job.getDeadline() != null && job.getDeadline().isBefore(LocalDate.now())) {
+            append(errors, "Deadline cannot be in the past");
+        }
+        return errors.isEmpty() ? null : errors.toString();
+    }
+
+    private static void append(StringBuilder errors, String message) {
+        if (!errors.isEmpty()) {
+            errors.append(". ");
+        }
+        errors.append(message);
+    }
+
+    private String jobForm(Model model, Job job, String formAction, String pageTitle) {
+        model.addAttribute("job", job);
+        model.addAttribute("companies", companyService.findAll());
+        model.addAttribute("formAction", formAction);
+        model.addAttribute("pageTitle", pageTitle);
+        return "admin/job-form";
     }
 
     // --- Applications ---
@@ -332,7 +408,13 @@ public class AdminController {
         if (!isAdminLoggedIn(session)) {
             return "redirect:/admin/login";
         }
-        Application.Status newStatus = Application.Status.valueOf(status);
+        Application.Status newStatus;
+        try {
+            newStatus = Application.Status.valueOf(status);
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("error", "Invalid status: " + status);
+            return "redirect:/admin/applications";
+        }
         String result = applicationService.updateStatus(id, newStatus);
         if (result.equals("success")) {
             redirectAttributes.addFlashAttribute("success",

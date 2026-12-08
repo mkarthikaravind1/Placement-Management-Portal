@@ -1,6 +1,8 @@
 -- =====================================================
 -- Placement Management System - Sample Data
 -- Run AFTER the schema is created and tables exist
+-- Passwords below are plain text only here: PasswordMigrationRunner
+-- replaces them with BCrypt hashes when the application starts.
 -- =====================================================
 
 USE placement_management;
