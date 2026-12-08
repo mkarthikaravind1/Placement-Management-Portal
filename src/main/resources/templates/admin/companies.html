@@ -103,6 +103,10 @@
                                             </span>
                                         </td>
                                         <td class="text-center">
+                                            <a th:href="@{/admin/companies/{id}/recruiters(id=${company.id})}"
+                                                class="btn btn-sm btn-outline-secondary me-1">
+                                                💼 Recruiters
+                                            </a>
                                             <a th:href="@{/admin/companies/edit/{id}(id=${company.id})}"
                                                 class="btn btn-sm btn-outline-primary me-1">
                                                 ✏️ Edit

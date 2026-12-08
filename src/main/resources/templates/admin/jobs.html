@@ -48,9 +48,15 @@
                         All Jobs
                         <span class="badge bg-primary ms-2" th:text="${jobs.size()}">0</span>
                     </h5>
-                    <a th:href="@{/admin/jobs/new}" class="btn btn-primary">
-                        + Add Job
-                    </a>
+                    <div class="d-flex gap-2">
+                        <form th:action="@{/admin/jobs/send-reminders}" method="post"
+                            title="Email eligible students who have not applied to jobs closing in the next 2 days">
+                            <button type="submit" class="btn btn-outline-primary">⏰ Send deadline reminders</button>
+                        </form>
+                        <a th:href="@{/admin/jobs/new}" class="btn btn-primary">
+                            + Add Job
+                        </a>
+                    </div>
                 </div>
 
                 <!-- Empty State -->

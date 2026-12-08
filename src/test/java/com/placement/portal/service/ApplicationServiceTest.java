@@ -38,6 +38,8 @@ class ApplicationServiceTest {
     private ApplicationStatusHistoryRepository historyRepository;
     @Mock
     private EligibilityService eligibilityService;
+    @Mock
+    private NotificationService notificationService;
 
     @InjectMocks
     private ApplicationService applicationService;
@@ -69,6 +71,7 @@ class ApplicationServiceTest {
         ArgumentCaptor<ApplicationStatusHistory> history = ArgumentCaptor.forClass(ApplicationStatusHistory.class);
         verify(historyRepository).save(history.capture());
         assertEquals(Application.Status.APPLIED, history.getValue().getToStatus());
+        verify(notificationService).applicationSubmitted(saved.getValue());
     }
 
     @Test
@@ -121,6 +124,7 @@ class ApplicationServiceTest {
         assertEquals(Application.Status.APPLIED, history.getValue().getFromStatus());
         assertEquals("admin@x.com", history.getValue().getChangedBy());
         assertEquals("cleared", history.getValue().getNote());
+        verify(notificationService).statusChanged(app, Application.Status.APPLIED, Application.Status.TECHNICAL, " cleared ");
     }
 
     @Test
@@ -132,6 +136,7 @@ class ApplicationServiceTest {
                 .startsWith("Cannot move from"));
         assertEquals(Application.Status.HR, app.getStatus());
         verify(applicationRepository, never()).save(any());
+        verify(notificationService, never()).statusChanged(any(), any(), any(), any());
     }
 
     @Test

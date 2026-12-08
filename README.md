@@ -17,13 +17,17 @@ from a central admin dashboard.
 
 ### Student
 
-- Register and login (with "Remember me")
+- Register and login (with "Remember me"); reset a forgotten password with a 6-digit emailed code
 - View personal dashboard with statistics and a "Placed" banner once selected
 - Browse available job listings, each marked Eligible / Not eligible
 - View full job details with a criteria checklist explaining exactly why you can or cannot apply
 - Apply for jobs (checked by the placement policy engine)
 - Track every application with a stage progress bar and a timeline of status changes
-- View and edit profile
+- Upload a resume (PDF): skills are read from it automatically, and every job shows a
+  **skill-match score** with the skills you have and the ones you are missing
+- Email alerts: new jobs you can apply for, every round you clear, and a reminder two days
+  before a deadline for jobs you have not applied to yet
+- View and edit profile and skills
 
 ### Admin
 
@@ -39,6 +43,17 @@ from a central admin dashboard.
 - **Analytics** - placement rate, offers, highest / median / average package,
   placement rate by department, offers by company and the hiring funnel (Chart.js)
 - **Placement policy** - switch the one-offer rule on/off and set the dream package
+- Give each job a list of required skills; see each candidate's skill match and resume on the pipeline board
+- Create **recruiter accounts** for a company (a temporary password is emailed), switch them off or delete them
+- Send the "applications close soon" reminders on demand (they also go out every morning at 9)
+
+### Recruiter
+
+- Login at `/recruiter/login` with an account created by the placement admin; forgot-password by email
+- Dashboard of their company's jobs with applicant counts
+- Applicants ranked by skill match, with CGPA, backlogs and resume
+- Move candidates to the next round with a note; the student is emailed automatically
+- A recruiter can only ever see their own company's jobs and applicants
 
 ### Business Rules Enforced
 
@@ -66,6 +81,8 @@ from a central admin dashboard.
 | Validation | Spring Boot Validation            |
 | Database   | MySQL, Spring Data JPA, Hibernate |
 | Frontend   | Bootstrap 5, Chart.js 4, HTML5, CSS3 |
+| Email      | Spring Mail + Thymeleaf email templates, Mailpit for testing |
+| Resumes    | Apache PDFBox (reads text from PDFs) |
 | Build Tool | Maven                             |
 | Testing    | JUnit 5, Mockito                  |
 
@@ -76,6 +93,7 @@ from a central admin dashboard.
 - JDK 26
 - Apache Maven 3.9+
 - MySQL 8.0+
+- Docker Desktop (only for the Mailpit test inbox)
 - A code editor (VS Code recommended)
 
 ---
@@ -165,6 +183,24 @@ spring.datasource.password=YOUR_PASSWORD
 
 ---
 
+## Email (Mailpit test inbox)
+
+The portal sends real emails. While developing, they all go to **Mailpit**, a test mail
+server that catches every message and shows it in a web inbox, so no real person is emailed.
+
+```powershell
+docker compose up -d mailpit
+```
+
+Then open http://localhost:8025 to see the emails. The mail settings are already in
+`application.properties.example` (`spring.mail.host=localhost`, `spring.mail.port=1025`).
+If Mailpit is not running, the portal keeps working and simply logs that the email could
+not be sent. Set `portal.mail.enabled=false` to switch emails off completely.
+
+Stop Mailpit with `docker compose down`.
+
+---
+
 ## Sample Data
 
 The example configuration already contains:
@@ -220,6 +256,14 @@ java -jar target/portal-1.0.0.jar
 | Password | admin123                          |
 | URL      | http://localhost:8080/admin/login |
 
+## Sample Recruiter Login
+
+| Field    | Value                                 |
+| -------- | ------------------------------------- |
+| Email    | recruiter@zoho.com                    |
+| Password | recruiter123                          |
+| URL      | http://localhost:8080/recruiter/login |
+
 ---
 
 ## Sample Student Logins
@@ -256,6 +300,10 @@ All sample students use the password: `student123`
 | Admin - Pipeline     | http://localhost:8080/admin/pipeline       |
 | Admin - Analytics    | http://localhost:8080/admin/analytics      |
 | Admin - Policy       | http://localhost:8080/admin/policy         |
+| Recruiter Login      | http://localhost:8080/recruiter/login      |
+| Recruiter Dashboard  | http://localhost:8080/recruiter/dashboard  |
+| Forgot Password      | http://localhost:8080/student/forgot-password |
+| Mailpit inbox        | http://localhost:8025                      |
 
 ---
 
@@ -268,7 +316,8 @@ src/
 │   │   ├── PlacementManagementSystemApplication.java
 │   │   ├── config/
 │   │   │   ├── PasswordConfig.java            (BCrypt password encoder)
-│   │   │   └── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
+│   │   │   ├── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
+│   │   │   └── AsyncSchedulingConfig.java     (background emails, daily reminder job)
 │   │   ├── security/
 │   │   │   ├── SecurityConfig.java            (separate admin and student login chains)
 │   │   │   ├── PortalUser.java                (the logged-in user)
@@ -281,6 +330,10 @@ src/
 │   │   │   ├── ApplicationController.java
 │   │   │   ├── AdminInsightsController.java   (pipeline board, analytics, policy)
 │   │   │   ├── GlobalModelAttributes.java     (department list for every page)
+│   │   │   ├── RecruiterController.java       (recruiter portal)
+│   │   │   ├── AdminRecruiterController.java  (admin manages recruiter accounts)
+│   │   │   ├── PasswordResetController.java   (forgot password with an emailed code)
+│   │   │   ├── ResumeResponses.java
 │   │   │   ├── GlobalExceptionHandler.java    (friendly errors instead of Whitelabel pages)
 │   │   │   └── ValidationMessages.java
 │   │   ├── entity/
@@ -291,7 +344,10 @@ src/
 │   │   │   ├── Departments.java
 │   │   │   ├── Application.java               (with the Status pipeline)
 │   │   │   ├── ApplicationStatusHistory.java  (who moved an application, and when)
-│   │   │   └── PlacementPolicy.java
+│   │   │   ├── PlacementPolicy.java
+│   │   │   ├── Recruiter.java
+│   │   │   ├── PasswordResetCode.java
+│   │   │   └── SkillCsv.java
 │   │   ├── repository/
 │   │   │   ├── StudentRepository.java
 │   │   │   ├── AdminRepository.java
@@ -299,7 +355,9 @@ src/
 │   │   │   ├── JobRepository.java
 │   │   │   ├── ApplicationRepository.java
 │   │   │   ├── ApplicationStatusHistoryRepository.java
-│   │   │   └── PlacementPolicyRepository.java
+│   │   │   ├── PlacementPolicyRepository.java
+│   │   │   ├── RecruiterRepository.java
+│   │   │   └── PasswordResetCodeRepository.java
 │   │   └── service/
 │   │       ├── StudentService.java
 │   │       ├── AdminService.java
@@ -308,7 +366,14 @@ src/
 │   │       ├── ApplicationService.java
 │   │       ├── EligibilityService.java        (placement policy engine)
 │   │       ├── PolicyService.java
-│   │       └── AnalyticsService.java
+│   │       ├── AnalyticsService.java
+│   │       ├── SkillService.java              (skill catalogue, resume skill extraction, match score)
+│   │       ├── ResumeService.java             (stores resume PDFs, reads their text)
+│   │       ├── MailService.java               (sends email in the background)
+│   │       ├── NotificationService.java       (what each email says and who gets it)
+│   │       ├── ReminderService.java           (daily deadline reminders)
+│   │       ├── PasswordResetService.java
+│   │       └── RecruiterService.java
 │   └── resources/
 │       ├── application.properties.example     (copy to application.properties)
 │       ├── schema.sql
@@ -320,7 +385,11 @@ src/
 │           ├── fragments/
 │           │   ├── student.html               (shared student navbar + footer)
 │           │   ├── admin.html                 (shared admin sidebar + mobile navbar)
-│           │   └── common.html                (status badge + progress bar)
+│           │   ├── common.html                (status badge, progress bar, skill match)
+│           │   └── recruiter.html             (recruiter navbar + footer)
+│           ├── auth/                          (forgot / reset password)
+│           ├── email/message.html             (layout of every email)
+│           ├── recruiter/                     (login, dashboard, applicants)
 │           ├── student/
 │           │   ├── login.html
 │           │   ├── register.html
@@ -341,7 +410,8 @@ src/
 │               ├── applications.html
 │               ├── pipeline.html
 │               ├── analytics.html
-│               └── policy.html
+│               ├── policy.html
+│               └── recruiters.html
 └── test/java/com/placement/portal/
     ├── entity/
     │   ├── ApplicationStatusTest.java
@@ -349,6 +419,8 @@ src/
     └── service/
         ├── ApplicationServiceTest.java
         ├── EligibilityServiceTest.java
+        ├── PasswordResetServiceTest.java
+        ├── SkillServiceTest.java
         └── StudentServiceTest.java
 ```
 
@@ -363,6 +435,7 @@ mvn test
 The unit tests use Mockito, so they need no database. They cover the business rules:
 duplicate applications, every eligibility rule (CGPA, deadline day, department, batch,
 backlogs, the one-offer policy), forward-only stage changes and their history,
+skill extraction and match scores, the forgot-password code rules,
 BCrypt password hashing, and that a student cannot change their own CGPA.
 
 ---
@@ -422,6 +495,15 @@ BCrypt password hashing, and that a student cannot change their own CGPA.
 - Eligibility rules live in `EligibilityService.java` and return every reason a student is
   not eligible, so the same check drives the job list, the job page and the apply button
 - Allowed stage changes are defined once on the `Application.Status` enum (`canMoveTo`)
+- Skill matching is built in (no external AI): `SkillService` knows ~70 skills and the spellings
+  people use for them ("reactjs" = React), matches whole words only ("java" is not found inside
+  "javascript"), and scores a student as matched required skills / all required skills
+- Resumes are stored outside the web folder (`uploads/`, not in git) and served only through
+  controllers that check who is asking; the upload is checked to really be a PDF
+- Emails are rendered with Thymeleaf and sent with `@Async`, so a slow mail server never slows
+  a page; the daily reminder uses `@Scheduled` and remembers which deadline it reminded for
+- The password-reset code is stored only as a BCrypt hash, expires in 10 minutes, allows 5 wrong
+  tries, and the page never reveals whether an email has an account
 - The navbar, sidebar and footer are shared Thymeleaf fragments (`templates/fragments/`)
 - The same Thymeleaf form template is reused for both Add and Edit
   (company-form.html and job-form.html) using dynamic `formAction` and `pageTitle`

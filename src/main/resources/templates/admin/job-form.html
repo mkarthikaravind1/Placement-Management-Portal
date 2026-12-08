@@ -155,6 +155,15 @@
                                                 placeholder="Any batch" min="2000" max="2100">
                                         </div>
 
+                                        <div class="col-12">
+                                            <label for="requiredSkills" class="form-label">Required skills
+                                                <span class="text-muted small">(comma separated, optional)</span></label>
+                                            <input type="text" class="form-control" id="requiredSkills" name="requiredSkills"
+                                                th:value="${job.requiredSkills}" maxlength="500"
+                                                placeholder="Java, Spring Boot, MySQL, REST API">
+                                            <div class="form-text">Students see a skill-match score against their resume skills.</div>
+                                        </div>
+
                                         <!-- Description -->
                                         <div class="col-12">
                                             <label for="description" class="form-label">

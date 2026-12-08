@@ -13,10 +13,13 @@ public class StudentService {
 
     private final StudentRepository studentRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SkillService skillService;
 
-    public StudentService(StudentRepository studentRepository, PasswordEncoder passwordEncoder) {
+    public StudentService(StudentRepository studentRepository, PasswordEncoder passwordEncoder,
+            SkillService skillService) {
         this.studentRepository = studentRepository;
         this.passwordEncoder = passwordEncoder;
+        this.skillService = skillService;
     }
 
     // Register a new student
@@ -27,6 +30,8 @@ public class StudentService {
         if (studentRepository.existsByRollNumber(student.getRollNumber())) {
             return "Roll number already registered";
         }
+        student.setSkills(student.getSkills() == null || student.getSkills().isBlank() ? null
+                : skillService.normalise(student.getSkills()));
         // Store only the BCrypt hash, never the plain-text password
         student.setPassword(passwordEncoder.encode(student.getPassword()));
         studentRepository.save(student);
@@ -46,7 +51,7 @@ public class StudentService {
     // Update student profile.
     // CGPA is deliberately NOT editable by the student - otherwise a student could
     // raise their own CGPA and bypass the job eligibility check.
-    public String updateProfile(Long id, String name, String phone, String department) {
+    public String updateProfile(Long id, String name, String phone, String department, String skills) {
         Optional<Student> studentOpt = studentRepository.findById(id);
         if (studentOpt.isEmpty()) {
             return "Student not found";
@@ -60,7 +65,12 @@ public class StudentService {
         if (department == null || department.isBlank()) {
             return "Department is required";
         }
+        String tidySkills = skillService.normalise(skills);
+        if (tidySkills.length() > 1000) {
+            return "Skills list is too long";
+        }
         Student student = studentOpt.get();
+        student.setSkills(tidySkills.isEmpty() ? null : tidySkills);
         student.setName(name.trim());
         student.setPhone(phone.trim());
         student.setDepartment(department.trim());

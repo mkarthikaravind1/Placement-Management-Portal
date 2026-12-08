@@ -93,6 +93,15 @@
                                     </select>
                                 </div>
 
+                                <div class="col-12">
+                                    <label for="skills" class="form-label">Skills
+                                        <span class="text-muted small">(comma separated)</span></label>
+                                    <textarea class="form-control" id="skills" name="skills" rows="3" maxlength="1000"
+                                        placeholder="Java, Spring Boot, MySQL, React"
+                                        th:text="${student.skills}"></textarea>
+                                    <div class="form-text">Used to show how well you match each job. Uploading a resume adds skills automatically.</div>
+                                </div>
+
                             </div>
 
                             <div class="d-flex gap-2 mt-4">

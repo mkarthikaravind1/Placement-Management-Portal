@@ -56,6 +56,21 @@ public class Student {
     @Column(name = "active_backlogs", nullable = false)
     private Integer activeBacklogs = 0;
 
+    // Skills, comma separated (filled from the resume, editable by the student)
+    @Size(max = 1000, message = "Skills list is too long")
+    @Column(length = 1000)
+    private String skills;
+
+    // Uploaded resume: stored file name on disk, the name the student uploaded, and when
+    @Column(name = "resume_file")
+    private String resumeFile;
+
+    @Column(name = "resume_original_name")
+    private String resumeOriginalName;
+
+    @Column(name = "resume_uploaded_at")
+    private java.time.LocalDateTime resumeUploadedAt;
+
     // --- Constructors ---
 
     public Student() {
@@ -154,5 +169,47 @@ public class Student {
 
     public void setActiveBacklogs(Integer activeBacklogs) {
         this.activeBacklogs = activeBacklogs;
+    }
+
+    // --- Skills and resume ---
+
+    public String getSkills() {
+        return skills;
+    }
+
+    public void setSkills(String skills) {
+        this.skills = skills;
+    }
+
+    public java.util.List<String> getSkillList() {
+        return SkillCsv.split(skills);
+    }
+
+    public String getResumeFile() {
+        return resumeFile;
+    }
+
+    public void setResumeFile(String resumeFile) {
+        this.resumeFile = resumeFile;
+    }
+
+    public String getResumeOriginalName() {
+        return resumeOriginalName;
+    }
+
+    public void setResumeOriginalName(String resumeOriginalName) {
+        this.resumeOriginalName = resumeOriginalName;
+    }
+
+    public java.time.LocalDateTime getResumeUploadedAt() {
+        return resumeUploadedAt;
+    }
+
+    public void setResumeUploadedAt(java.time.LocalDateTime resumeUploadedAt) {
+        this.resumeUploadedAt = resumeUploadedAt;
+    }
+
+    public boolean hasResume() {
+        return resumeFile != null;
     }
 }

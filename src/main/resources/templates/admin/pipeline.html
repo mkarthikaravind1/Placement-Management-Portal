@@ -83,6 +83,12 @@
                             <div class="text-muted" style="font-size: 0.75rem;"
                                 th:text="|${app.student.rollNumber} · CGPA ${app.student.cgpa}|">21CSE001 · CGPA 8.5</div>
                             <div class="text-muted" style="font-size: 0.75rem;" th:text="${app.student.department}">CSE</div>
+                            <div class="d-flex justify-content-between align-items-center mt-1" style="font-size: 0.75rem;">
+                                <span th:if="${matches[app.id] != null}" th:text="|Skill match ${matches[app.id].percent}%|"
+                                    th:title="${matches[app.id].missing.isEmpty()} ? 'Has every required skill' : |Missing: ${#strings.listJoin(matches[app.id].missing, ', ')}|">Skill match 60%</span>
+                                <a th:if="${app.student.hasResume()}" th:href="@{/admin/students/{id}/resume(id=${app.student.id})}"
+                                    target="_blank" draggable="false">📄 Resume</a>
+                            </div>
 
                             <!-- Keyboard / touch alternative to dragging -->
                             <form th:unless="${app.status.final}"

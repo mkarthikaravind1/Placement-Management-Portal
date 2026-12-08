@@ -71,6 +71,16 @@ public class Job {
     @Column(name = "eligible_batch_year")
     private Integer eligibleBatchYear;
 
+    // Skills the company is looking for, comma separated (used for the resume match score)
+    @Size(max = 500, message = "Required skills list is too long")
+    @Column(name = "required_skills", length = 500)
+    private String requiredSkills;
+
+    // Deadline for which the "closing soon" reminder emails were already sent
+    // (if the admin moves the deadline, reminders go out again for the new date)
+    @Column(name = "reminder_sent_for")
+    private LocalDate reminderSentFor;
+
     @ManyToOne
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "company_id", nullable = false)
@@ -206,5 +216,27 @@ public class Job {
 
     public void setCompany(Company company) {
         this.company = company;
+    }
+
+    // --- Skills and reminders ---
+
+    public String getRequiredSkills() {
+        return requiredSkills;
+    }
+
+    public void setRequiredSkills(String requiredSkills) {
+        this.requiredSkills = requiredSkills;
+    }
+
+    public java.util.List<String> getRequiredSkillList() {
+        return SkillCsv.split(requiredSkills);
+    }
+
+    public LocalDate getReminderSentFor() {
+        return reminderSentFor;
+    }
+
+    public void setReminderSentFor(LocalDate reminderSentFor) {
+        this.reminderSentFor = reminderSentFor;
     }
 }

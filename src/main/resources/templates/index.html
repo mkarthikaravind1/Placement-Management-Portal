@@ -29,6 +29,9 @@
                         <a class="nav-link" th:href="@{/student/register}">Register</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" th:href="@{/recruiter/login}">Recruiter Login</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" th:href="@{/admin/login}">Admin Login</a>
                     </li>
                 </ul>
@@ -58,9 +61,11 @@
                         <a th:href="@{/student/login}" class="btn btn-light hero-btn">
                             🎓 Student Login
                         </a>
-                        <!-- NEW -->
                         <a th:href="@{/student/register}" class="btn btn-outline-light hero-btn" style="color: #ffffff !important;">
                             📝 Register Now
+                        </a>
+                        <a th:href="@{/recruiter/login}" class="btn btn-outline-light hero-btn" style="color: #ffffff !important;">
+                            💼 Recruiter Login
                         </a>
                         <a th:href="@{/admin/login}" class="btn btn-outline-light hero-btn" style="color: #ffffff !important;">
                             🔐 Admin Login
@@ -97,8 +102,8 @@
                         <div class="feature-icon">📨</div>
                         <h5 class="fw-bold mb-2">Apply with One Click</h5>
                         <p class="text-muted mb-0">
-                            Apply for jobs instantly. The system automatically checks
-                            eligibility based on your CGPA and application deadlines.
+                            Apply for jobs instantly. Every job checks CGPA, department, batch,
+                            backlogs and deadline, and tells you exactly why if you can't apply.
                         </p>
                     </div>
                 </div>
@@ -107,38 +112,38 @@
                         <div class="feature-icon">📊</div>
                         <h5 class="fw-bold mb-2">Track Applications</h5>
                         <p class="text-muted mb-0">
-                            Monitor the status of all your applications in real time —
-                            Applied, Shortlisted, Selected, or Rejected.
+                            Follow each application through every round — Shortlisted, Aptitude,
+                            Technical and HR — with a timeline of every update.
                         </p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
-                        <div class="feature-icon">🏢</div>
-                        <h5 class="fw-bold mb-2">Company Profiles</h5>
+                        <div class="feature-icon">📄</div>
+                        <h5 class="fw-bold mb-2">Resume Skill Match</h5>
                         <p class="text-muted mb-0">
-                            Learn about recruiting companies — their location,
-                            contact details, and available positions.
+                            Upload your resume once. Your skills are read from it and every
+                            job shows how well you match what the company is looking for.
                         </p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
-                        <div class="feature-icon">⚙️</div>
-                        <h5 class="fw-bold mb-2">Admin Dashboard</h5>
+                        <div class="feature-icon">💼</div>
+                        <h5 class="fw-bold mb-2">Recruiter Portal</h5>
                         <p class="text-muted mb-0">
-                            Placement officers can manage companies, post jobs,
-                            and update application statuses from a central dashboard.
+                            Company recruiters sign in to see their applicants ranked by skill
+                            match, open resumes and move candidates through interview rounds.
                         </p>
                     </div>
                 </div>
                 <div class="col-md-4">
                     <div class="feature-card">
-                        <div class="feature-icon">🔒</div>
-                        <h5 class="fw-bold mb-2">Secure & Simple</h5>
+                        <div class="feature-icon">📧</div>
+                        <h5 class="fw-bold mb-2">Email Alerts</h5>
                         <p class="text-muted mb-0">
-                            Session-based authentication keeps student and admin
-                            areas separate and secure.
+                            Get an email for every new job you can apply to, every interview
+                            round you clear, and a reminder before deadlines close.
                         </p>
                     </div>
                 </div>

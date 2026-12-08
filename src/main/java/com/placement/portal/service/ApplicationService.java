@@ -24,10 +24,13 @@ public class ApplicationService {
     private final ApplicationRepository applicationRepository;
     private final ApplicationStatusHistoryRepository historyRepository;
     private final EligibilityService eligibilityService;
+    private final NotificationService notificationService;
 
     public ApplicationService(ApplicationRepository applicationRepository,
             ApplicationStatusHistoryRepository historyRepository,
-            EligibilityService eligibilityService) {
+            EligibilityService eligibilityService,
+            NotificationService notificationService) {
+        this.notificationService = notificationService;
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
         this.eligibilityService = eligibilityService;
@@ -57,6 +60,7 @@ public class ApplicationService {
         }
         historyRepository.save(new ApplicationStatusHistory(application, null,
                 Application.Status.APPLIED, student.getEmail(), "Application submitted"));
+        notificationService.applicationSubmitted(application);
         return "success";
     }
 
@@ -79,6 +83,7 @@ public class ApplicationService {
         applicationRepository.save(application);
         historyRepository.save(new ApplicationStatusHistory(application, current, target, changedBy,
                 note == null || note.isBlank() ? null : note.trim()));
+        notificationService.statusChanged(application, current, target, note);
         return "success";
     }
 

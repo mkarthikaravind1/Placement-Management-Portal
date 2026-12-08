@@ -15,9 +15,9 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 
 // Spring Security setup.
-//  - Two independent logins (admin and student), each with its own login page,
-//    account table and security-context key in the session, so a student and an
-//    admin can be logged in in the same browser and logging out of one keeps the other.
+//  - Three independent logins (admin, recruiter, student), each with its own login page,
+//    account table and security-context key in the session, so they can all be logged in
+//    in the same browser and logging out of one keeps the others.
 //  - Passwords are checked with BCrypt (PasswordEncoder bean in config/PasswordConfig).
 //  - CSRF protection is on: Thymeleaf adds the hidden token to every th:action form.
 //  - Students get an optional "Remember me" cookie.
@@ -57,9 +57,35 @@ public class SecurityConfig {
         return http.build();
     }
 
-    // --- Everything else: home page, student area ---
+    // --- Recruiter area: /recruiter/** ---
     @Bean
     @Order(2)
+    public SecurityFilterChain recruiterChain(HttpSecurity http, PortalUserDetailsServices services,
+            PasswordEncoder encoder) throws Exception {
+        http.securityMatcher("/recruiter/**")
+                .authenticationManager(manager(services.recruiters(), encoder))
+                .securityContext(c -> c.securityContextRepository(contextRepository("RECRUITER")))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/recruiter/login", "/recruiter/forgot-password",
+                                "/recruiter/reset-password").permitAll()
+                        .anyRequest().hasRole("RECRUITER"))
+                .formLogin(form -> form
+                        .loginPage("/recruiter/login")
+                        .loginProcessingUrl("/recruiter/login")
+                        .usernameParameter("email")
+                        .defaultSuccessUrl("/recruiter/dashboard", true)
+                        .failureUrl("/recruiter/login?error")
+                        .permitAll())
+                .logout(logout -> logout
+                        .logoutUrl("/recruiter/logout")
+                        .logoutSuccessUrl("/?logout")
+                        .invalidateHttpSession(false));
+        return http.build();
+    }
+
+    // --- Everything else: home page, student area ---
+    @Bean
+    @Order(3)
     public SecurityFilterChain studentChain(HttpSecurity http, PortalUserDetailsServices services,
             PasswordEncoder encoder,
             @Value("${portal.remember-me.key:change-this-remember-me-key}") String rememberMeKey)
@@ -68,7 +94,8 @@ public class SecurityConfig {
         http.authenticationManager(manager(students, encoder))
                 .securityContext(c -> c.securityContextRepository(contextRepository("STUDENT")))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/student/login", "/student/register").permitAll()
+                        .requestMatchers("/student/login", "/student/register",
+                                "/student/forgot-password", "/student/reset-password").permitAll()
                         .requestMatchers("/student/**").hasRole("STUDENT")
                         .anyRequest().permitAll())
                 .formLogin(form -> form

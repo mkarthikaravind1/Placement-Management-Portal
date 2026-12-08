@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+    The one layout every portal email uses (styles are inline because most mail apps ignore <style>).
+    Variables: heading, name, lines (list of paragraphs), highlight + highlightLabel (optional big text,
+    e.g. a one-time code), buttonText + buttonUrl (optional), footnote (optional).
+-->
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${heading}">Placement Portal</title>
+</head>
+
+<body style="margin:0;padding:0;background:#f1f5f9;font-family:Segoe UI,Arial,sans-serif;color:#1e293b;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 0;">
+        <tr>
+            <td align="center">
+                <table role="presentation" width="560" cellpadding="0" cellspacing="0"
+                    style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;">
+                    <tr>
+                        <td style="background:#1d4ed8;padding:20px 28px;color:#ffffff;">
+                            <div style="font-size:13px;opacity:0.85;">🎓 College Placement Portal</div>
+                            <div style="font-size:20px;font-weight:700;margin-top:4px;" th:text="${heading}">Heading</div>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:24px 28px;font-size:15px;line-height:1.6;">
+                            <p style="margin:0 0 14px;" th:text="|Hi ${name},|">Hi Student,</p>
+                            <p style="margin:0 0 14px;" th:each="line : ${lines}" th:text="${line}">Message</p>
+
+                            <div th:if="${highlight != null}"
+                                style="margin:18px 0;padding:16px;border-radius:10px;background:#eff6ff;text-align:center;">
+                                <div style="font-size:12px;color:#475569;text-transform:uppercase;letter-spacing:1px;"
+                                    th:text="${highlightLabel}">Label</div>
+                                <div style="font-size:26px;font-weight:700;letter-spacing:4px;color:#1d4ed8;"
+                                    th:text="${highlight}">123456</div>
+                            </div>
+
+                            <p th:if="${buttonUrl != null}" style="margin:22px 0 8px;">
+                                <a th:href="${buttonUrl}" th:text="${buttonText}"
+                                    style="display:inline-block;background:#1d4ed8;color:#ffffff;text-decoration:none;padding:10px 20px;border-radius:8px;font-weight:600;">Open</a>
+                            </p>
+
+                            <p th:if="${footnote != null}" style="margin:18px 0 0;font-size:13px;color:#64748b;"
+                                th:text="${footnote}">Footnote</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:14px 28px;background:#f8fafc;font-size:12px;color:#94a3b8;">
+                            This is an automatic message from the college placement cell. Please do not reply.
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+</body>
+
+</html>

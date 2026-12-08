@@ -17,37 +17,37 @@ WHERE NOT EXISTS (
 -- =====================================================
 -- Students
 -- =====================================================
-INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs)
+INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs, skills)
 SELECT '24BCS124', 'Karthik Aravind M', 'karthikaravindm@student.com', 'student123',
-       '9876543210', 'Computer Science Engineering', 8.7, 2028, 0
+       '9876543210', 'Computer Science Engineering', 8.7, 2028, 0, 'Java, Spring Boot, MySQL, HTML, CSS, JavaScript, Git'
 WHERE NOT EXISTS (
     SELECT 1 FROM students WHERE roll_number = '24BCS124'
 );
 
-INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs)
+INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs, skills)
 SELECT '21CSE002', 'Priya Sharma', 'priya@student.com', 'student123',
-       '9876543211', 'Computer Science Engineering', 9.1, 2027, 0
+       '9876543211', 'Computer Science Engineering', 9.1, 2027, 0, 'Java, Python, Data Structures, Algorithms, SQL, React'
 WHERE NOT EXISTS (
     SELECT 1 FROM students WHERE roll_number = '21CSE002'
 );
 
-INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs)
+INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs, skills)
 SELECT '21IT001', 'Rahul Verma', 'rahul@student.com', 'student123',
-       '9876543212', 'Information Technology', 7.5, 2027, 1
+       '9876543212', 'Information Technology', 7.5, 2027, 1, 'Python, SQL, Linux, HTML, CSS'
 WHERE NOT EXISTS (
     SELECT 1 FROM students WHERE roll_number = '21IT001'
 );
 
-INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs)
+INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs, skills)
 SELECT '21ECE001', 'Sneha Patel', 'sneha@student.com', 'student123',
-       '9876543213', 'Electronics and Communication', 6.8, 2027, 2
+       '9876543213', 'Electronics and Communication', 6.8, 2027, 2, 'C, Embedded Systems, MATLAB, Python'
 WHERE NOT EXISTS (
     SELECT 1 FROM students WHERE roll_number = '21ECE001'
 );
 
-INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs)
+INSERT INTO students (roll_number, name, email, password, phone, department, cgpa, batch_year, active_backlogs, skills)
 SELECT '21CSE003', 'Vikram Singh', 'vikram@student.com', 'student123',
-       '9876543214', 'Computer Science Engineering', 8.2, 2027, 0
+       '9876543214', 'Computer Science Engineering', 8.2, 2027, 0, 'Java, SQL, OOP, Git'
 WHERE NOT EXISTS (
     SELECT 1 FROM students WHERE roll_number = '21CSE003'
 );
@@ -96,7 +96,7 @@ WHERE NOT EXISTS (
 --  database is first filled, so a fresh install always has open jobs - plus one
 --  closed job, to show the deadline rule.)
 -- =====================================================
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Software Engineer',
     'We are looking for a passionate Software Engineer to design, develop and maintain high-quality software solutions. Responsibilities include writing clean and efficient code, collaborating with cross-functional teams, and participating in code reviews.',
@@ -107,13 +107,14 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL 45 DAY),
     NULL,
     NULL,
+    'Java, SQL, Data Structures, OOP, Git',
     (SELECT id FROM companies WHERE email = 'hr@tcs.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Software Engineer'
     AND company_id = (SELECT id FROM companies WHERE email = 'hr@tcs.com')
 );
 
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Systems Engineer',
     'Join our team as a Systems Engineer and work on cutting-edge technology projects. You will be responsible for developing and maintaining enterprise-level applications, working with modern tech stacks and agile methodologies.',
@@ -124,13 +125,14 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL 30 DAY),
     2,
     NULL,
+    'Java, Python, SQL, DBMS',
     (SELECT id FROM companies WHERE email = 'hr@tcs.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Systems Engineer'
     AND company_id = (SELECT id FROM companies WHERE email = 'hr@tcs.com')
 );
 
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Associate Software Engineer',
     'Infosys is hiring Associate Software Engineers for its digital transformation projects. Candidates will work on Java, Python, and cloud technologies. Strong problem-solving skills and a passion for technology are essential.',
@@ -141,13 +143,14 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL 20 DAY),
     0,
     2027,
+    'Java, Spring Boot, MySQL, REST API, Git',
     (SELECT id FROM companies WHERE email = 'careers@infosys.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Associate Software Engineer'
     AND company_id = (SELECT id FROM companies WHERE email = 'careers@infosys.com')
 );
 
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Project Engineer',
     'Wipro is looking for Project Engineers to join our dynamic delivery teams. You will work on client projects involving application development, maintenance, and support. Good communication skills and technical aptitude required.',
@@ -158,13 +161,14 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL 25 DAY),
     1,
     NULL,
+    'Python, SQL, Linux, Computer Networks',
     (SELECT id FROM companies WHERE email = 'recruitment@wipro.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Project Engineer'
     AND company_id = (SELECT id FROM companies WHERE email = 'recruitment@wipro.com')
 );
 
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Software Developer',
     'Zoho Corporation is hiring passionate Software Developers to build world-class SaaS products used by millions. You will work on product development, feature design, and performance optimization. Strong coding fundamentals required.',
@@ -175,13 +179,14 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL 40 DAY),
     0,
     NULL,
+    'Java, Data Structures, Algorithms, JavaScript, MySQL',
     (SELECT id FROM companies WHERE email = 'hr@zoho.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Software Developer'
     AND company_id = (SELECT id FROM companies WHERE email = 'hr@zoho.com')
 );
 
-INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, company_id)
+INSERT INTO jobs (job_title, description, location, salary, package_lpa, minimum_cgpa, deadline, max_backlogs, eligible_batch_year, required_skills, company_id)
 SELECT
     'Programmer Analyst',
     'Cognizant is recruiting Programmer Analysts for its campus hiring program. Selected candidates will undergo an intensive training program before being deployed on client projects. Strong analytical and coding skills required.',
@@ -192,6 +197,7 @@ SELECT
     DATE_ADD(CURDATE(), INTERVAL -5 DAY),
     NULL,
     NULL,
+    'Java, SQL, HTML, CSS, JavaScript',
     (SELECT id FROM companies WHERE email = 'campus@cognizant.com')
 WHERE NOT EXISTS (
     SELECT 1 FROM jobs WHERE job_title = 'Programmer Analyst'
@@ -212,3 +218,13 @@ JOIN (SELECT 'Computer Science Engineering' AS department
 WHERE ((j.job_title = 'Software Developer' AND c.email = 'hr@zoho.com')
     OR (j.job_title = 'Associate Software Engineer' AND c.email = 'careers@infosys.com'))
   AND NOT EXISTS (SELECT 1 FROM job_departments x WHERE x.job_id = j.id);
+
+-- =====================================================
+-- Recruiter (password recruiter123, hashed with BCrypt on startup)
+-- =====================================================
+INSERT INTO recruiters (name, email, password, company_id, active, created_at)
+SELECT 'Zoho HR Team', 'recruiter@zoho.com', 'recruiter123',
+       (SELECT id FROM companies WHERE email = 'hr@zoho.com'), TRUE, NOW()
+WHERE NOT EXISTS (
+    SELECT 1 FROM recruiters WHERE email = 'recruiter@zoho.com'
+);

@@ -5,6 +5,7 @@ import com.placement.portal.entity.Student;
 import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.EligibilityService;
+import com.placement.portal.service.SkillService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.StudentService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,11 +27,14 @@ public class JobController {
     private final StudentService studentService;
     private final ApplicationService applicationService;
     private final EligibilityService eligibilityService;
+    private final SkillService skillService;
 
     public JobController(JobService jobService,
             StudentService studentService,
             ApplicationService applicationService,
-            EligibilityService eligibilityService) {
+            EligibilityService eligibilityService,
+            SkillService skillService) {
+        this.skillService = skillService;
         this.jobService = jobService;
         this.studentService = studentService;
         this.applicationService = applicationService;
@@ -47,9 +51,12 @@ public class JobController {
         List<Job> jobs = jobService.findActiveJobs();
         EligibilityService.EligibilityContext eligibility = eligibilityService.contextFor(studentOpt.get());
         Map<Long, List<String>> reasons = new HashMap<>();
+        Map<Long, SkillService.Match> matches = new HashMap<>();
         for (Job job : jobs) {
             reasons.put(job.getId(), eligibility.check(job));
+            matches.put(job.getId(), skillService.match(studentOpt.get(), job));
         }
+        model.addAttribute("matches", matches);
         model.addAttribute("jobs", jobs);
         model.addAttribute("reasons", reasons);
         return "student/jobs";
@@ -77,6 +84,7 @@ public class JobController {
         model.addAttribute("student", student);
         model.addAttribute("alreadyApplied", applicationService.hasApplied(student, job));
         model.addAttribute("reasons", eligibilityService.check(student, job));
+        model.addAttribute("match", skillService.match(student, job));
         return "student/job-details";
     }
 }

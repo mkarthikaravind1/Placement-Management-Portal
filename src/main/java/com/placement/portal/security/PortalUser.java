@@ -13,7 +13,7 @@ import java.util.List;
 public class PortalUser implements UserDetails, Serializable {
 
     public enum Role {
-        STUDENT, ADMIN
+        STUDENT, ADMIN, RECRUITER
     }
 
     private final Long id;
@@ -21,13 +21,32 @@ public class PortalUser implements UserDetails, Serializable {
     private final String name;
     private final String passwordHash;
     private final Role role;
+    private final Long companyId; // recruiters only: the company they hire for
+    private final boolean enabled;
 
     public PortalUser(Long id, String email, String name, String passwordHash, Role role) {
+        this(id, email, name, passwordHash, role, null, true);
+    }
+
+    public PortalUser(Long id, String email, String name, String passwordHash, Role role,
+            Long companyId, boolean enabled) {
         this.id = id;
         this.email = email;
         this.name = name;
         this.passwordHash = passwordHash;
         this.role = role;
+        this.companyId = companyId;
+        this.enabled = enabled;
+    }
+
+    public Long getCompanyId() {
+        return companyId;
+    }
+
+    // A switched-off recruiter account cannot log in (Spring Security checks this)
+    @Override
+    public boolean isEnabled() {
+        return enabled;
     }
 
     public Long getId() {

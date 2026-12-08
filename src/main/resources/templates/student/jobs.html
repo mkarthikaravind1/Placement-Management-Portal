@@ -84,6 +84,11 @@
                             </span>
                         </div>
 
+                        <!-- How well the student's skills match the job's required skills -->
+                        <div class="mb-3" th:if="${matches[job.id] != null}">
+                            <div th:replace="~{fragments/common :: skillMatch(${matches[job.id]})}"></div>
+                        </div>
+
                         <!-- Deadline -->
                         <p class="small mb-3">
                             <span class="text-muted">⏰ Deadline: </span>

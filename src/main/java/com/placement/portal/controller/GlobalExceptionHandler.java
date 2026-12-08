@@ -8,6 +8,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.net.URI;
@@ -36,6 +37,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({ DateTimeParseException.class, IllegalArgumentException.class })
     public String handleBadValue(RuntimeException e, HttpServletRequest request) {
         return redirectBack(request, "Invalid input. Please check the values and try again.");
+    }
+
+    // A file bigger than spring.servlet.multipart.max-file-size
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public String handleTooLarge(MaxUploadSizeExceededException e, HttpServletRequest request) {
+        return redirectBack(request, "The file is too large. Resumes must be 2 MB or smaller");
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

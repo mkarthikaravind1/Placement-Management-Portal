@@ -4,3 +4,6 @@ target/
 src/main/resources/application.properties
 
 Notes for Running.txt
+
+# Uploaded resumes (personal data)
+uploads/

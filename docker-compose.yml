@@ -1,0 +1,12 @@
+# Local services for development.
+#   docker compose up -d mailpit     -> start the test mail server
+#   open http://localhost:8025       -> see every email the portal sends
+# Mailpit catches all email: nothing is delivered to real inboxes.
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: placement-mailpit
+    ports:
+      - "1025:1025"   # SMTP (the portal sends here)
+      - "8025:8025"   # web inbox
+    restart: unless-stopped

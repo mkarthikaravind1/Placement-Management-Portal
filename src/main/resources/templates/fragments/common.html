@@ -23,6 +23,26 @@
         </th:block>
     </div>
 
+    <!-- Resume skill match: a thin meter with the percentage written next to it.
+         "match" is a SkillService.Match (null when the job lists no skills). -->
+    <div th:fragment="skillMatch(match)" class="skill-match">
+        <th:block th:if="${match != null}">
+            <div class="d-flex justify-content-between small mb-1">
+                <span class="text-muted">Skill match</span>
+                <strong th:text="|${match.percent}%|">60%</strong>
+            </div>
+            <div class="match-meter" role="meter" aria-valuemin="0" aria-valuemax="100"
+                th:attr="aria-valuenow=${match.percent},aria-label=|Skill match ${match.percent} percent|">
+                <span th:style="|width: ${match.percent}%|"></span>
+            </div>
+        </th:block>
+    </div>
+
+    <!-- Skills as small chips -->
+    <span th:fragment="chips(skills, kind)" class="d-inline-flex flex-wrap gap-1">
+        <span th:each="s : ${skills}" class="skill-chip" th:classappend="${kind}" th:text="${s}">Java</span>
+    </span>
+
 </body>
 
 </html>

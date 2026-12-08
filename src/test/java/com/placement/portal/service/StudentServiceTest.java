@@ -34,7 +34,7 @@ class StudentServiceTest {
 
     @BeforeEach
     void setUp() {
-        studentService = new StudentService(studentRepository, passwordEncoder);
+        studentService = new StudentService(studentRepository, passwordEncoder, new SkillService());
     }
 
     private Student newStudent() {
@@ -74,9 +74,10 @@ class StudentServiceTest {
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
 
         assertEquals("success",
-                studentService.updateProfile(1L, " Rahul V ", "9999999999", "Other"));
+                studentService.updateProfile(1L, " Rahul V ", "9999999999", "Other", "reactjs, java,  Java "));
 
         assertEquals("Rahul V", student.getName());
+        assertEquals("React, Java", student.getSkills());
         assertEquals(7.5, student.getCgpa());
     }
 
@@ -85,7 +86,7 @@ class StudentServiceTest {
         when(studentRepository.findById(1L)).thenReturn(Optional.of(newStudent()));
 
         assertEquals("Phone number must be exactly 10 digits",
-                studentService.updateProfile(1L, "Rahul", "12345", "Other"));
+                studentService.updateProfile(1L, "Rahul", "12345", "Other", null));
         verify(studentRepository, never()).save(any());
     }
 

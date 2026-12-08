@@ -21,6 +21,27 @@ spring.jpa.defer-datasource-initialization=true
 # Secret used to sign the student "Remember me" cookie - change it to any long random text
 portal.remember-me.key=change-this-remember-me-key
 
+# Email (Mailpit while developing: "docker compose up -d mailpit", inbox at http://localhost:8025)
+spring.mail.host=localhost
+spring.mail.port=1025
+spring.mail.properties.mail.smtp.connectiontimeout=3000
+spring.mail.properties.mail.smtp.timeout=3000
+spring.mail.properties.mail.smtp.writetimeout=3000
+portal.mail.enabled=true
+portal.mail.from=Placement Cell <placement-cell@portal.local>
+# Used for the links inside emails
+portal.base-url=http://localhost:8080
+
+# Deadline reminders: every day at 9 AM, for jobs closing within 2 days
+portal.reminders.cron=0 0 9 * * *
+portal.reminders.days-before=2
+
+# Resume uploads (the app itself allows 2 MB; this limit is a little higher so the
+# app can show a friendly "too large" message instead of the request failing)
+portal.upload-dir=uploads
+spring.servlet.multipart.max-file-size=5MB
+spring.servlet.multipart.max-request-size=6MB
+
 # Thymeleaf
 spring.thymeleaf.cache=false
 

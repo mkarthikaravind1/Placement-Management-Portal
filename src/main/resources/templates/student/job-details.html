@@ -49,6 +49,30 @@
                     </div>
                 </div>
 
+                <!-- Skills: what the company wants and what the student has -->
+                <div class="card mb-4" th:unless="${job.requiredSkillList.isEmpty()}">
+                    <div class="card-header bg-light fw-semibold">
+                        🧠 Skills required
+                    </div>
+                    <div class="card-body p-4">
+                        <div class="mb-3" style="max-width: 360px;">
+                            <div th:replace="~{fragments/common :: skillMatch(${match})}"></div>
+                        </div>
+                        <div class="mb-2" th:unless="${match.matched.isEmpty()}">
+                            <div class="small text-muted mb-1">✅ You have</div>
+                            <span th:replace="~{fragments/common :: chips(${match.matched}, 'have')}"></span>
+                        </div>
+                        <div th:unless="${match.missing.isEmpty()}">
+                            <div class="small text-muted mb-1">📚 Worth learning or adding to your profile</div>
+                            <span th:replace="~{fragments/common :: chips(${match.missing}, 'missing')}"></span>
+                        </div>
+                        <p class="small text-muted mt-3 mb-0" th:if="${student.skillList.isEmpty()}">
+                            Your profile has no skills yet.
+                            <a th:href="@{/student/profile}">Upload your resume</a> to fill them in automatically.
+                        </p>
+                    </div>
+                </div>
+
                 <!-- Company Info Card -->
                 <div class="card">
                     <div class="card-header bg-light fw-semibold">

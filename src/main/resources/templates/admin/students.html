@@ -89,6 +89,8 @@
                                         <td class="small">
                                             <div class="text-muted" th:text="${student.email}">email@example.com</div>
                                             <div th:text="${student.phone}">9876543210</div>
+                                            <a th:if="${student.hasResume()}" th:href="@{/admin/students/{id}/resume(id=${student.id})}"
+                                                target="_blank" class="small">📄 Resume</a>
                                         </td>
                                         <td>
                                             <span class="badge bg-light text-dark border"

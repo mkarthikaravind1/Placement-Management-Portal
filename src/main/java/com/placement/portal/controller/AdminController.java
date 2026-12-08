@@ -6,9 +6,15 @@ import com.placement.portal.entity.Job;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.CompanyService;
 import com.placement.portal.service.JobService;
+import com.placement.portal.service.NotificationService;
+import com.placement.portal.service.ReminderService;
+import com.placement.portal.service.ResumeService;
+import com.placement.portal.service.SkillService;
 import com.placement.portal.service.StudentService;
 import com.placement.portal.security.PortalUser;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -28,11 +34,23 @@ public class AdminController {
     private final CompanyService companyService;
     private final JobService jobService;
     private final ApplicationService applicationService;
+    private final SkillService skillService;
+    private final ResumeService resumeService;
+    private final NotificationService notificationService;
+    private final ReminderService reminderService;
 
     public AdminController(StudentService studentService,
             CompanyService companyService,
             JobService jobService,
-            ApplicationService applicationService) {
+            ApplicationService applicationService,
+            SkillService skillService,
+            ResumeService resumeService,
+            NotificationService notificationService,
+            ReminderService reminderService) {
+        this.notificationService = notificationService;
+        this.reminderService = reminderService;
+        this.skillService = skillService;
+        this.resumeService = resumeService;
         this.studentService = studentService;
         this.companyService = companyService;
         this.jobService = jobService;
@@ -43,7 +61,7 @@ public class AdminController {
     // the id comes from the URL and the company from the companyId dropdown.
     @InitBinder({ "company", "job" })
     public void initBinder(WebDataBinder binder) {
-        binder.setDisallowedFields("id", "company", "salary");
+        binder.setDisallowedFields("id", "company", "salary", "reminderSentFor");
     }
 
     // Access to every /admin page (except the login page) is checked by Spring Security,
@@ -75,6 +93,15 @@ public class AdminController {
     }
 
     // Only the admin can change a student's academic details (CGPA, backlogs, batch year)
+    // A student's resume (opens in the browser)
+    @GetMapping("/students/{id}/resume")
+    public ResponseEntity<Resource> studentResume(@PathVariable Long id) {
+        return studentService.findById(id)
+                .flatMap(student -> resumeService.load(student)
+                        .map(file -> ResumeResponses.pdf(file, resumeService.downloadName(student))))
+                .orElse(ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/students/{id}/academics")
     public String updateStudentAcademics(@PathVariable Long id,
             @RequestParam Double cgpa,
@@ -202,8 +229,11 @@ public class AdminController {
             model.addAttribute("error", error);
             return jobForm(model, job, "/admin/jobs/save", "Add Job");
         }
+        job.setRequiredSkills(tidySkills(job.getRequiredSkills()));
         jobService.save(job);
-        redirectAttributes.addFlashAttribute("success", "Job added successfully");
+        int told = notificationService.newJobPosted(job);
+        redirectAttributes.addFlashAttribute("success", "Job added successfully. "
+                + told + " eligible student(s) were emailed about it");
         return "redirect:/admin/jobs";
     }
 
@@ -251,9 +281,20 @@ public class AdminController {
         job.setEligibleBatchYear(form.getEligibleBatchYear());
         job.setMinimumCgpa(form.getMinimumCgpa());
         job.setDeadline(form.getDeadline());
+        job.setRequiredSkills(tidySkills(form.getRequiredSkills()));
         job.setCompany(companyOpt.get());
         jobService.save(job);
         redirectAttributes.addFlashAttribute("success", "Job updated successfully");
+        return "redirect:/admin/jobs";
+    }
+
+    // Runs the daily "applications close soon" reminder now (it also runs every morning)
+    @PostMapping("/jobs/send-reminders")
+    public String sendReminders(RedirectAttributes redirectAttributes) {
+        int sent = reminderService.sendDeadlineReminders(LocalDate.now());
+        redirectAttributes.addFlashAttribute("success", sent == 0
+                ? "No reminders to send: no job closes soon, or every eligible student was already reminded"
+                : sent + " deadline reminder email(s) sent");
         return "redirect:/admin/jobs";
     }
 
@@ -268,6 +309,11 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Job not found");
         }
         return "redirect:/admin/jobs";
+    }
+
+    private String tidySkills(String skills) {
+        String tidy = skillService.normalise(skills);
+        return tidy.isEmpty() ? null : tidy;
     }
 
     // Returns a combined error message, or null if the job form is valid

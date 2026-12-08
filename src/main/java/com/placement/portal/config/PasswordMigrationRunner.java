@@ -2,7 +2,9 @@ package com.placement.portal.config;
 
 import com.placement.portal.entity.Admin;
 import com.placement.portal.entity.Student;
+import com.placement.portal.entity.Recruiter;
 import com.placement.portal.repository.AdminRepository;
+import com.placement.portal.repository.RecruiterRepository;
 import com.placement.portal.repository.StudentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -22,10 +24,13 @@ public class PasswordMigrationRunner implements ApplicationRunner {
     private final StudentRepository studentRepository;
     private final AdminRepository adminRepository;
     private final PasswordEncoder passwordEncoder;
+    private final RecruiterRepository recruiterRepository;
 
     public PasswordMigrationRunner(StudentRepository studentRepository,
             AdminRepository adminRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            RecruiterRepository recruiterRepository) {
+        this.recruiterRepository = recruiterRepository;
         this.studentRepository = studentRepository;
         this.adminRepository = adminRepository;
         this.passwordEncoder = passwordEncoder;
@@ -45,6 +50,13 @@ public class PasswordMigrationRunner implements ApplicationRunner {
             if (!isHashed(admin.getPassword())) {
                 adminRepository.updatePassword(admin.getId(),
                         passwordEncoder.encode(admin.getPassword()));
+                count++;
+            }
+        }
+        for (Recruiter recruiter : recruiterRepository.findAll()) {
+            if (!isHashed(recruiter.getPassword())) {
+                recruiterRepository.updatePassword(recruiter.getId(),
+                        passwordEncoder.encode(recruiter.getPassword()));
                 count++;
             }
         }

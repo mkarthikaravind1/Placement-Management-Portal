@@ -7,6 +7,7 @@ import com.placement.portal.service.AnalyticsService;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.PolicyService;
+import com.placement.portal.service.SkillService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -28,11 +29,14 @@ public class AdminInsightsController {
     private final ApplicationService applicationService;
     private final AnalyticsService analyticsService;
     private final PolicyService policyService;
+    private final SkillService skillService;
 
     public AdminInsightsController(JobService jobService,
             ApplicationService applicationService,
             AnalyticsService analyticsService,
-            PolicyService policyService) {
+            PolicyService policyService,
+            SkillService skillService) {
+        this.skillService = skillService;
         this.jobService = jobService;
         this.applicationService = applicationService;
         this.analyticsService = analyticsService;
@@ -62,6 +66,11 @@ public class AdminInsightsController {
         for (Application a : applicationService.findByJobId(jobOpt.get().getId())) {
             columns.getOrDefault(a.getStatus(), withdrawn).add(a);
         }
+        Map<Long, SkillService.Match> matches = new java.util.HashMap<>();
+        for (List<Application> list : columns.values()) {
+            list.forEach(a -> matches.put(a.getId(), skillService.match(a.getStudent(), a.getJob())));
+        }
+        model.addAttribute("matches", matches);
         model.addAttribute("job", jobOpt.get());
         model.addAttribute("columns", columns);
         model.addAttribute("withdrawn", withdrawn);

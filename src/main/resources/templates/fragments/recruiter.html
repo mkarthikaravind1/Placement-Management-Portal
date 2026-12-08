@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+    Shared recruiter layout pieces:
+      <nav th:replace="~{fragments/recruiter :: navbar(${recruiter})}"></nav>
+      <footer th:replace="~{fragments/recruiter :: footer}"></footer>
+-->
+
+<body>
+
+    <nav th:fragment="navbar(recruiter)" class="navbar navbar-expand-lg navbar-dark" style="background:#0f172a;">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/recruiter/dashboard}">
+                💼 Recruiter Portal
+                <span class="badge bg-primary ms-1 fw-normal" th:text="${recruiter.company.name}">Company</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#recruiterNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="recruiterNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/recruiter/dashboard}">My Jobs</a>
+                    </li>
+                    <li class="nav-item">
+                        <span class="nav-link text-white-50" th:text="${recruiter.name}">Name</span>
+                    </li>
+                    <li class="nav-item ms-lg-2">
+                        <form th:action="@{/recruiter/logout}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                        </form>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <footer th:fragment="footer" class="text-white py-3 mt-auto" style="background:#0f172a;">
+        <div class="container text-center">
+            <p class="mb-0 text-white-50 small">💼 Placement Management System · Recruiter Portal</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>

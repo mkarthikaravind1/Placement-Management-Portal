@@ -7,14 +7,18 @@ import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.EligibilityService;
 import com.placement.portal.service.PolicyService;
+import com.placement.portal.service.ResumeService;
 import com.placement.portal.service.StudentService;
 import jakarta.validation.Valid;
+import org.springframework.core.io.Resource;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Optional;
@@ -30,11 +34,14 @@ public class StudentController {
     private final ApplicationService applicationService;
     private final EligibilityService eligibilityService;
     private final PolicyService policyService;
+    private final ResumeService resumeService;
 
     public StudentController(StudentService studentService,
             ApplicationService applicationService,
             EligibilityService eligibilityService,
-            PolicyService policyService) {
+            PolicyService policyService,
+            ResumeService resumeService) {
+        this.resumeService = resumeService;
         this.studentService = studentService;
         this.applicationService = applicationService;
         this.eligibilityService = eligibilityService;
@@ -45,7 +52,8 @@ public class StudentController {
     // turn a registration into an overwrite of another student's account.
     @InitBinder("student")
     public void initBinder(WebDataBinder binder) {
-        binder.setDisallowedFields("id");
+        // the resume fields are set only by the upload, never by a form
+        binder.setDisallowedFields("id", "resumeFile", "resumeOriginalName", "resumeUploadedAt");
     }
 
     // --- Login ---
@@ -138,9 +146,10 @@ public class StudentController {
     public String editProfile(@RequestParam String name,
             @RequestParam String phone,
             @RequestParam String department,
+            @RequestParam(required = false) String skills,
             @AuthenticationPrincipal PortalUser user,
             RedirectAttributes redirectAttributes) {
-        String result = studentService.updateProfile(user.getId(), name, phone, department);
+        String result = studentService.updateProfile(user.getId(), name, phone, department, skills);
         if (result.equals("success")) {
             redirectAttributes.addFlashAttribute("success",
                     "Profile updated successfully");
@@ -148,5 +157,33 @@ public class StudentController {
         }
         redirectAttributes.addFlashAttribute("error", result);
         return "redirect:/student/profile/edit";
+    }
+
+    // --- Resume ---
+
+    @PostMapping("/resume")
+    public String uploadResume(@RequestParam("resume") MultipartFile file,
+            @AuthenticationPrincipal PortalUser user,
+            RedirectAttributes redirectAttributes) {
+        ResumeService.UploadResult result = resumeService.upload(user.getId(), file);
+        if (!result.ok()) {
+            redirectAttributes.addFlashAttribute("error", result.error());
+        } else if (result.newSkills().isEmpty()) {
+            redirectAttributes.addFlashAttribute("success", result.detectedSkills().isEmpty()
+                    ? "Resume uploaded. No known skills were found in it - add your skills with Edit Profile"
+                    : "Resume uploaded. Skills found: " + String.join(", ", result.detectedSkills()));
+        } else {
+            redirectAttributes.addFlashAttribute("success",
+                    "Resume uploaded. Added these skills from it: " + String.join(", ", result.newSkills()));
+        }
+        return "redirect:/student/profile";
+    }
+
+    @GetMapping("/resume")
+    public ResponseEntity<Resource> downloadResume(@AuthenticationPrincipal PortalUser user) {
+        return studentService.findById(user.getId())
+                .flatMap(student -> resumeService.load(student)
+                        .map(file -> ResumeResponses.pdf(file, resumeService.downloadName(student))))
+                .orElse(ResponseEntity.notFound().build());
     }
 }

@@ -1,6 +1,7 @@
 package com.placement.portal.security;
 
 import com.placement.portal.repository.AdminRepository;
+import com.placement.portal.repository.RecruiterRepository;
 import com.placement.portal.repository.StudentRepository;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -13,10 +14,20 @@ public class PortalUserDetailsServices {
 
     private final StudentRepository studentRepository;
     private final AdminRepository adminRepository;
+    private final RecruiterRepository recruiterRepository;
 
-    public PortalUserDetailsServices(StudentRepository studentRepository, AdminRepository adminRepository) {
+    public PortalUserDetailsServices(StudentRepository studentRepository, AdminRepository adminRepository,
+            RecruiterRepository recruiterRepository) {
         this.studentRepository = studentRepository;
         this.adminRepository = adminRepository;
+        this.recruiterRepository = recruiterRepository;
+    }
+
+    public UserDetailsService recruiters() {
+        return email -> recruiterRepository.findByEmail(email.trim())
+                .map(r -> new PortalUser(r.getId(), r.getEmail(), r.getName(), r.getPassword(),
+                        PortalUser.Role.RECRUITER, r.getCompany().getId(), r.isActive()))
+                .orElseThrow(() -> new UsernameNotFoundException("No recruiter with that email"));
     }
 
     public UserDetailsService students() {

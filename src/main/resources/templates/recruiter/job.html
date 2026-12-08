@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Applicants - Recruiter Portal</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+
+<body class="d-flex flex-column min-vh-100">
+
+    <nav th:replace="~{fragments/recruiter :: navbar(${recruiter})}"></nav>
+
+    <div class="page-header">
+        <div class="container">
+            <h1 th:text="${job.jobTitle}">Job</h1>
+            <p th:text="|${total} applicant(s) · ${job.salary} · ${job.location}|">Applicants</p>
+        </div>
+    </div>
+
+    <div class="container mb-5">
+
+        <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${success}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- What the job asks for -->
+        <div class="mb-3 small" th:unless="${job.requiredSkillList.isEmpty()}">
+            <span class="text-muted me-1">Required skills:</span>
+            <span th:replace="~{fragments/common :: chips(${job.requiredSkillList}, '')}"></span>
+        </div>
+
+        <!-- Stage filter -->
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a th:href="@{/recruiter/jobs/{id}(id=${job.id})}" class="btn btn-sm"
+                th:classappend="${stage == null} ? 'btn-primary' : 'btn-outline-primary'"
+                th:text="|All (${total})|">All</a>
+            <a th:each="c : ${counts}" th:href="@{/recruiter/jobs/{id}(id=${job.id},stage=${c.key.name()})}"
+                class="btn btn-sm" th:classappend="${stage == c.key} ? 'btn-primary' : 'btn-outline-primary'"
+                th:text="|${c.key.label} (${c.value})|">Stage</a>
+        </div>
+
+        <div th:if="${applications.isEmpty()}" class="empty-state">
+            <div style="font-size: 3rem; opacity: 0.3;">🧑‍💼</div>
+            <h5 class="mt-3">No applicants here yet</h5>
+        </div>
+
+        <div class="card" th:unless="${applications.isEmpty()}">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Candidate</th>
+                            <th>Academics</th>
+                            <th style="min-width: 170px;">Skill match <span class="text-muted fw-normal small">(best first)</span></th>
+                            <th>Stage</th>
+                            <th style="min-width: 260px;">Move to</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr th:each="app : ${applications}" th:with="m=${matches[app.id]}">
+                            <td class="ps-4">
+                                <div class="fw-semibold" th:text="${app.student.name}">Name</div>
+                                <div class="small text-muted" th:text="|${app.student.rollNumber} · ${app.student.department}|">Roll</div>
+                                <a th:if="${app.student.hasResume()}" class="small" target="_blank"
+                                    th:href="@{/recruiter/applications/{id}/resume(id=${app.id})}">📄 Resume</a>
+                                <span th:unless="${app.student.hasResume()}" class="small text-muted">No resume uploaded</span>
+                            </td>
+                            <td class="small">
+                                CGPA <strong th:text="${app.student.cgpa}">8.5</strong><br>
+                                <span th:text="|${app.student.activeBacklogs} backlog(s)|">0 backlogs</span>
+                            </td>
+                            <td>
+                                <div th:if="${m != null}">
+                                    <div th:replace="~{fragments/common :: skillMatch(${m})}"></div>
+                                    <div class="small text-muted mt-1" th:unless="${m.missing.isEmpty()}"
+                                        th:text="|Missing: ${#strings.listJoin(m.missing, ', ')}|">Missing</div>
+                                </div>
+                                <span th:if="${m == null}" class="small text-muted">No skills listed for this job</span>
+                            </td>
+                            <td><span th:replace="~{fragments/common :: statusBadge(${app.status})}"></span></td>
+                            <td>
+                                <form th:unless="${app.status.final}" th:action="@{/recruiter/applications/{id}/status(id=${app.id})}"
+                                    method="post" class="d-flex flex-column gap-1">
+                                    <div class="d-flex gap-1">
+                                        <select name="status" class="form-select form-select-sm" aria-label="Next stage">
+                                            <option th:each="s : ${app.status.nextStatuses()}" th:value="${s.name()}"
+                                                th:text="${s.label}">Next</option>
+                                        </select>
+                                        <button type="submit" class="btn btn-sm btn-primary">Move</button>
+                                    </div>
+                                    <input type="text" name="note" maxlength="500" class="form-control form-control-sm"
+                                        placeholder="Note for the student (optional)">
+                                </form>
+                                <span th:if="${app.status.final}" class="small text-muted">Final</span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="mt-4">
+            <a th:href="@{/recruiter/dashboard}" class="btn btn-outline-secondary">← All jobs</a>
+        </div>
+
+    </div>
+
+    <footer th:replace="~{fragments/recruiter :: footer}"></footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>
