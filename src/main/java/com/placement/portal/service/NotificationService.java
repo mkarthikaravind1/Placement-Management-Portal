@@ -1,6 +1,7 @@
 package com.placement.portal.service;
 
 import com.placement.portal.entity.Application;
+import com.placement.portal.entity.Interview;
 import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Recruiter;
 import com.placement.portal.entity.Student;
@@ -14,7 +15,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-// Decides WHAT each email says and who gets it; MailService does the sending.
+// Decides WHAT each email (and in-app bell notification) says and who gets it;
+// MailService does the sending, BellService stores the bell notifications.
 // The text is built here (on the request thread, while the data is loaded) and only
 // the finished HTML goes to the background sender.
 @Service
@@ -26,11 +28,13 @@ public class NotificationService {
     private final ITemplateEngine templateEngine;
     private final StudentRepository studentRepository;
     private final EligibilityService eligibilityService;
+    private final BellService bell;
     private final String baseUrl;
 
     public NotificationService(MailService mailService, ITemplateEngine templateEngine,
-            StudentRepository studentRepository, EligibilityService eligibilityService,
+            StudentRepository studentRepository, EligibilityService eligibilityService, BellService bell,
             @Value("${portal.base-url:http://localhost:8080}") String baseUrl) {
+        this.bell = bell;
         this.mailService = mailService;
         this.templateEngine = templateEngine;
         this.studentRepository = studentRepository;
@@ -50,6 +54,8 @@ public class NotificationService {
                 .button("Track my applications", baseUrl + "/student/applications");
         send(student.getEmail(), "Application received: " + job.getJobTitle() + " at " + job.getCompany().getName(),
                 email);
+        bell.toRecruiters(job.getCompany().getId(),
+                student.getName() + " applied for " + job.getJobTitle(), "/recruiter/jobs/" + job.getId());
     }
 
     public void statusChanged(Application application, Application.Status from, Application.Status to, String note) {
@@ -92,6 +98,19 @@ public class NotificationService {
         }
         email.button("View my applications", baseUrl + "/student/applications");
         send(student.getEmail(), subject, email);
+        bell.toStudent(student.getId(), switch (to) {
+            case SELECTED -> "🎉 You are selected for " + role + "!";
+            case REJECTED -> "Your application for " + role + " was not taken forward";
+            default -> "You moved to " + to.getLabel() + " for " + role;
+        }, "/student/applications");
+    }
+
+    public void applicationWithdrawn(Application application, String reason) {
+        Job job = application.getJob();
+        String text = application.getStudent().getName() + " withdrew from " + job.getJobTitle() + " at "
+                + job.getCompany().getName() + (reason == null || reason.isBlank() ? "" : " (" + reason.trim() + ")");
+        bell.toAdmins(text, "/admin/applications?jobId=" + job.getId());
+        bell.toRecruiters(job.getCompany().getId(), text, "/recruiter/jobs/" + job.getId());
     }
 
     // Tells every student who can apply that a new job has been posted. Returns how many were told.
@@ -107,6 +126,8 @@ public class NotificationService {
                         .button("View the job", baseUrl + "/student/jobs/" + job.getId());
                 send(student.getEmail(), "New opening: " + job.getJobTitle() + " at " + job.getCompany().getName(),
                         email);
+                bell.toStudent(student.getId(), "New job you can apply for: " + job.getJobTitle() + " at "
+                        + job.getCompany().getName(), "/student/jobs/" + job.getId());
                 count++;
             }
         }
@@ -122,6 +143,62 @@ public class NotificationService {
                 .button("Apply now", baseUrl + "/student/jobs/" + job.getId());
         send(student.getEmail(), "Closing " + when + ": " + job.getJobTitle() + " at " + job.getCompany().getName(),
                 email);
+        bell.toStudent(student.getId(), "⏰ Applications for " + job.getJobTitle() + " at " + job.getCompany().getName()
+                + " close " + when, "/student/jobs/" + job.getId());
+    }
+
+    // --- Interviews ---
+
+    private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEEE, dd MMM yyyy 'at' hh:mm a");
+
+    public void interviewScheduled(Interview interview, byte[] ics) {
+        Application application = interview.getApplication();
+        Job job = application.getJob();
+        Student student = application.getStudent();
+        String role = job.getJobTitle() + " at " + job.getCompany().getName();
+        Email email = new Email(interview.getRound().getLabel() + " scheduled", student.getName())
+                .line("Your " + interview.getRound().getLabel() + " for " + role + " has been scheduled.")
+                .highlight("When", interview.getStartsAt().format(WHEN))
+                .line("Duration: " + interview.getDurationMinutes() + " minutes · "
+                        + interview.getMode().getLabel() + " · "
+                        + (interview.getMode() == Interview.Mode.ONLINE ? "Link: " : "Venue: ") + interview.getLocation());
+        if (interview.getNotes() != null) {
+            email.line("Notes: " + interview.getNotes());
+        }
+        email.footnote("The attached calendar invite (" + IcsCalendar.fileName(interview)
+                + ") adds this interview to Google Calendar, Outlook or Apple Calendar.")
+                .button("View my applications", baseUrl + "/student/applications");
+        send(student.getEmail(), "Interview scheduled: " + interview.getRound().getLabel() + " for " + role, email,
+                new MailService.Attachment(IcsCalendar.fileName(interview), "text/calendar; charset=UTF-8; method=PUBLISH", ics));
+        bell.toStudent(student.getId(), "📅 " + interview.getRound().getLabel() + " for " + role + " on "
+                + interview.getStartsAt().format(DateTimeFormatter.ofPattern("dd MMM, hh:mm a")), "/student/applications");
+    }
+
+    public void interviewCancelled(Interview interview, byte[] ics) {
+        Application application = interview.getApplication();
+        Job job = application.getJob();
+        Student student = application.getStudent();
+        String role = job.getJobTitle() + " at " + job.getCompany().getName();
+        Email email = new Email("Interview cancelled", student.getName())
+                .line("Your " + interview.getRound().getLabel() + " for " + role + " on "
+                        + interview.getStartsAt().format(WHEN) + " has been cancelled.")
+                .line("If it is rescheduled you will get a new invite.")
+                .footnote("Open the attached calendar file to remove the interview from your calendar.");
+        send(student.getEmail(), "Interview cancelled: " + interview.getRound().getLabel() + " for " + role, email,
+                new MailService.Attachment(IcsCalendar.fileName(interview), "text/calendar; charset=UTF-8; method=CANCEL", ics));
+        bell.toStudent(student.getId(), "Interview cancelled: " + interview.getRound().getLabel() + " for " + role,
+                "/student/applications");
+    }
+
+    public void studentAccountCreated(Student student, String temporaryPassword) {
+        Email email = new Email("Your placement portal account", student.getName())
+                .line("The college placement cell has created your Placement Portal account (roll number "
+                        + student.getRollNumber() + ").")
+                .line("Sign in with your email address and this temporary password, then set your own password "
+                        + "with \"Forgot password\" on the sign-in page:")
+                .highlight("Temporary password", temporaryPassword)
+                .button("Sign in", baseUrl + "/student/login");
+        send(student.getEmail(), "Your Placement Portal account", email);
     }
 
     // --- Accounts ---
@@ -151,6 +228,10 @@ public class NotificationService {
     // --- Rendering ---
 
     private void send(String to, String subject, Email email) {
+        send(to, subject, email, null);
+    }
+
+    private void send(String to, String subject, Email email, MailService.Attachment attachment) {
         Context context = new Context();
         context.setVariable("heading", email.heading);
         context.setVariable("name", email.name);
@@ -160,7 +241,12 @@ public class NotificationService {
         context.setVariable("buttonText", email.buttonText);
         context.setVariable("buttonUrl", email.buttonUrl);
         context.setVariable("footnote", email.footnote);
-        mailService.send(to, subject, templateEngine.process("email/message", context));
+        String html = templateEngine.process("email/message", context);
+        if (attachment == null) {
+            mailService.send(to, subject, html);
+        } else {
+            mailService.send(to, subject, html, attachment);
+        }
     }
 
     // The parts of one email, filled in with a small builder

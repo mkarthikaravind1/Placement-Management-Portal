@@ -42,19 +42,51 @@
                     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
                 </div>
 
-                <!-- Student Count -->
-                <div class="d-flex justify-content-between align-items-center mb-4">
+                <!-- Student Count, import and export -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                     <h5 class="fw-bold mb-0">
-                        All Students
-                        <span class="badge bg-primary ms-2" th:text="${students.size()}">0</span>
+                        Students
+                        <span class="badge bg-primary ms-2" th:text="${paged.total}">0</span>
                     </h5>
+                    <div class="d-flex gap-2">
+                        <a th:href="@{/admin/students/import}" class="btn btn-sm btn-primary">⬆ Import CSV</a>
+                        <a th:href="${'/admin/students/export.xlsx?' + paged.filters()}" class="btn btn-sm btn-outline-success">⬇ Excel</a>
+                    </div>
                 </div>
+
+                <!-- Filters -->
+                <form th:action="@{/admin/students}" method="get" class="filter-bar row g-2 align-items-end mb-3">
+                    <div class="col-md-4">
+                        <label for="q" class="form-label small mb-1">Search</label>
+                        <input type="search" id="q" name="q" th:value="${q}" class="form-control form-control-sm"
+                            placeholder="Name, roll number, email or skill">
+                    </div>
+                    <div class="col-md-3">
+                        <label for="department" class="form-label small mb-1">Department</label>
+                        <select id="department" name="department" class="form-select form-select-sm">
+                            <option value="">All departments</option>
+                            <option th:each="d : ${departments}" th:value="${d}" th:text="${d}" th:selected="${d == department}">CSE</option>
+                        </select>
+                    </div>
+                    <div class="col-md-2">
+                        <label for="placed" class="form-label small mb-1">Placement</label>
+                        <select id="placed" name="placed" class="form-select form-select-sm">
+                            <option value="">Everyone</option>
+                            <option value="true" th:selected="${placed == true}">Placed</option>
+                            <option value="false" th:selected="${placed == false}">Not placed yet</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3 d-flex gap-2">
+                        <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+                        <a th:href="@{/admin/students}" class="btn btn-sm btn-outline-secondary">Clear</a>
+                    </div>
+                </form>
 
                 <!-- Empty State -->
                 <div th:if="${students.isEmpty()}" class="empty-state">
                     <div style="font-size: 3rem; opacity: 0.3;">👥</div>
-                    <h5 class="mt-3">No Students Registered</h5>
-                    <p class="text-muted">No students have registered yet.</p>
+                    <h5 class="mt-3" th:text="${paged.query.isEmpty()} ? 'No Students Registered' : 'No students match these filters'">No Students Registered</h5>
+                    <p class="text-muted" th:if="${paged.query.isEmpty()}">Students can register themselves, or you can import a CSV.</p>
                 </div>
 
                 <!-- Students Table -->
@@ -74,11 +106,12 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="student, iterStat : ${students}">
-                                        <td class="ps-4 text-muted" th:text="${iterStat.count}">1</td>
+                                        <td class="ps-4 text-muted" th:text="${paged.from() + iterStat.index}">1</td>
                                         <td>
                                             <span class="fw-semibold" th:text="${student.name}">
                                                 Student Name
                                             </span>
+                                            <span th:if="${placedIds.contains(student.id)}" class="badge badge-selected ms-1">Placed</span>
                                         </td>
                                         <td>
                                             <span class="badge bg-light text-dark border"
@@ -122,6 +155,7 @@
                         </div>
                     </div>
                 </div>
+                <nav th:replace="~{fragments/common :: pager(${paged})}"></nav>
 
             </div>
         </div>

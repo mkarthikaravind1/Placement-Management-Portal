@@ -6,6 +6,7 @@ import com.placement.portal.entity.Recruiter;
 import com.placement.portal.repository.JobRepository;
 import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
+import com.placement.portal.service.InterviewService;
 import com.placement.portal.service.RecruiterService;
 import com.placement.portal.service.ResumeService;
 import com.placement.portal.service.SkillService;
@@ -39,9 +40,12 @@ public class RecruiterController {
     private final ApplicationService applicationService;
     private final SkillService skillService;
     private final ResumeService resumeService;
+    private final InterviewService interviewService;
 
     public RecruiterController(RecruiterService recruiterService, JobRepository jobRepository,
-            ApplicationService applicationService, SkillService skillService, ResumeService resumeService) {
+            ApplicationService applicationService, SkillService skillService, ResumeService resumeService,
+            InterviewService interviewService) {
+        this.interviewService = interviewService;
         this.recruiterService = recruiterService;
         this.jobRepository = jobRepository;
         this.applicationService = applicationService;
@@ -121,6 +125,7 @@ public class RecruiterController {
         model.addAttribute("counts", counts);
         model.addAttribute("stage", chosen);
         model.addAttribute("matches", matches);
+        model.addAttribute("interviews", interviewService.byApplication(all));
         return "recruiter/job";
     }
 
@@ -139,6 +144,52 @@ public class RecruiterController {
             redirectAttributes.addFlashAttribute("error", result);
         }
         return "redirect:/recruiter/jobs/" + application.getJob().getId();
+    }
+
+    // --- Interviews ---
+
+    @GetMapping("/applications/{id}/interviews/new")
+    public String scheduleForm(@PathVariable Long id, @AuthenticationPrincipal PortalUser user, Model model) {
+        Recruiter recruiter = current(user);
+        return interviewForm(model, recruiter, owned(id, recruiter), null);
+    }
+
+    @PostMapping("/applications/{id}/interviews")
+    public String schedule(@PathVariable Long id, @ModelAttribute InterviewForm form,
+            @AuthenticationPrincipal PortalUser user, Model model, RedirectAttributes redirectAttributes) {
+        Recruiter recruiter = current(user);
+        Application application = owned(id, recruiter);
+        InterviewService.Result result = interviewService.schedule(id, form.toForm(), recruiter.getEmail(),
+                recruiter.getCompany().getId());
+        if (!result.ok()) {
+            model.addAttribute("error", result.error());
+            return interviewForm(model, recruiter, application, form);
+        }
+        redirectAttributes.addFlashAttribute("success", "Interview scheduled. "
+                + application.getStudent().getName() + " has been emailed a calendar invite.");
+        return "redirect:/recruiter/jobs/" + application.getJob().getId();
+    }
+
+    @PostMapping("/interviews/{id}/cancel")
+    public String cancelInterview(@PathVariable Long id, @RequestParam Long jobId,
+            @AuthenticationPrincipal PortalUser user, RedirectAttributes redirectAttributes) {
+        Recruiter recruiter = current(user);
+        InterviewService.Result result = interviewService.cancel(id, recruiter.getCompany().getId());
+        redirectAttributes.addFlashAttribute(result.ok() ? "success" : "error",
+                result.ok() ? "Interview cancelled and the student was told" : result.error());
+        return "redirect:/recruiter/jobs/" + jobId;
+    }
+
+    private String interviewForm(Model model, Recruiter recruiter, Application app, InterviewForm form) {
+        model.addAttribute("recruiter", recruiter);
+        model.addAttribute("app", app);
+        model.addAttribute("form", form != null ? form : InterviewForm.defaultsFor(app));
+        model.addAttribute("rounds", InterviewService.ROUNDS);
+        model.addAttribute("modes", com.placement.portal.entity.Interview.Mode.values());
+        model.addAttribute("existing", interviewService.byApplication(List.of(app)).getOrDefault(app.getId(), List.of()));
+        model.addAttribute("formAction", "/recruiter/applications/" + app.getId() + "/interviews");
+        model.addAttribute("backUrl", "/recruiter/jobs/" + app.getJob().getId());
+        return "recruiter/interview-form";
     }
 
     @GetMapping("/applications/{id}/resume")

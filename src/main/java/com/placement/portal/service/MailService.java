@@ -34,8 +34,21 @@ public class MailService {
         this.from = from;
     }
 
+    // A file sent with an email (e.g. an interview's calendar invite)
+    public record Attachment(String fileName, String contentType, byte[] bytes) {
+    }
+
     @Async
     public void send(String to, String subject, String html) {
+        sendWithAttachment(to, subject, html, null);
+    }
+
+    @Async
+    public void send(String to, String subject, String html, Attachment attachment) {
+        sendWithAttachment(to, subject, html, attachment);
+    }
+
+    private void sendWithAttachment(String to, String subject, String html, Attachment attachment) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (!enabled || sender == null) {
             log.info("Email not sent (mail is {}): \"{}\" to {}",
@@ -44,11 +57,15 @@ public class MailService {
         }
         try {
             MimeMessage message = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+            MimeMessageHelper helper = new MimeMessageHelper(message, attachment != null, "UTF-8");
             helper.setFrom(from);
             helper.setTo(to);
             helper.setSubject(subject);
             helper.setText(html, true);
+            if (attachment != null) {
+                helper.addAttachment(attachment.fileName(),
+                        new org.springframework.core.io.ByteArrayResource(attachment.bytes()), attachment.contentType());
+            }
             sender.send(message);
             log.debug("Email sent: \"{}\" to {}", subject, to);
         } catch (MailException | MessagingException e) {

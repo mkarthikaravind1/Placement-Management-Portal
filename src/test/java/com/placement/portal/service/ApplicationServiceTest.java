@@ -40,6 +40,10 @@ class ApplicationServiceTest {
     private EligibilityService eligibilityService;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private InterviewService interviewService;
+    @Mock
+    private AuditService auditService;
 
     @InjectMocks
     private ApplicationService applicationService;
@@ -158,5 +162,33 @@ class ApplicationServiceTest {
         Map<Long, Integer> steps = applicationService.furthestSteps(List.of(app), Map.of(7L, List.of(h)));
 
         assertEquals(Application.Status.TECHNICAL.getStep(), steps.get(7L));
+    }
+
+    @Test
+    void studentCanWithdrawAnOpenApplication() {
+        student.setId(1L);
+        Application app = new Application(student, job, LocalDate.now(), Application.Status.TECHNICAL);
+        when(applicationRepository.findById(5L)).thenReturn(Optional.of(app));
+
+        assertEquals("success", applicationService.withdraw(student, 5L, " Took another offer "));
+
+        assertEquals(Application.Status.WITHDRAWN, app.getStatus());
+        verify(interviewService).cancelUpcomingFor(app);
+        verify(notificationService).applicationWithdrawn(app, "Took another offer");
+    }
+
+    @Test
+    void cannotWithdrawSomeoneElsesOrAFinishedApplication() {
+        student.setId(1L);
+        Student other = new Student("X1", "Other", "o@x.com", "secret1", "9876543219", "IT", 8.0);
+        other.setId(2L);
+        when(applicationRepository.findById(5L))
+                .thenReturn(Optional.of(new Application(other, job, LocalDate.now(), Application.Status.APPLIED)));
+        assertEquals("Application not found", applicationService.withdraw(student, 5L, null));
+
+        Application selected = new Application(student, job, LocalDate.now(), Application.Status.SELECTED);
+        when(applicationRepository.findById(6L)).thenReturn(Optional.of(selected));
+        assertTrue(applicationService.withdraw(student, 6L, null).contains("cannot be withdrawn"));
+        assertEquals(Application.Status.SELECTED, selected.getStatus());
     }
 }

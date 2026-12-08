@@ -34,6 +34,10 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     boolean existsByStudentAndJob(Student student, Job job);
 
+    // Students with at least one offer (for the "placed" filter and the student export)
+    @Query("SELECT DISTINCT a.student.id FROM Application a WHERE a.status = :status")
+    List<Long> findStudentIdsWithStatus(@Param("status") Application.Status status);
+
     long countByStudent(Student student);
 
     long countByStudentAndStatus(Student student, Application.Status status);

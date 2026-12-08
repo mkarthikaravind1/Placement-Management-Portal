@@ -37,6 +37,9 @@
                         <a class="nav-link" th:classappend="${active == 'profile'} ? 'active'"
                             th:href="@{/student/profile}">Profile</a>
                     </li>
+                    <li class="nav-item ms-lg-2 my-1 my-lg-0">
+                        <div th:replace="~{fragments/common :: bell('student', true)}"></div>
+                    </li>
                     <li class="nav-item ms-lg-2">
                         <!-- Logout is a POST so it carries the CSRF token -->
                         <form th:action="@{/student/logout}" method="post" class="m-0">

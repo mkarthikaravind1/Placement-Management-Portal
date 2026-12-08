@@ -5,7 +5,7 @@
       <div th:replace="~{fragments/admin :: sidebar('jobs')}"></div>
       <nav th:replace="~{fragments/admin :: mobileNav('jobs')}"></nav>
     "active" is one of: dashboard, students, companies, jobs, applications,
-    pipeline, analytics, policy
+    pipeline, interviews, analytics, policy, audit
 -->
 
 <body>
@@ -13,9 +13,12 @@
     <!-- Sidebar (large screens) -->
     <div th:fragment="sidebar(active)" class="admin-sidebar d-none d-lg-flex flex-column"
         style="width: 240px; min-width: 240px;">
-        <a class="sidebar-brand" th:href="@{/admin/dashboard}">
-            🎓 Placement Admin
-        </a>
+        <div class="d-flex align-items-center justify-content-between pe-3">
+            <a class="sidebar-brand" th:href="@{/admin/dashboard}">
+                🎓 Placement Admin
+            </a>
+            <div th:replace="~{fragments/common :: bell('admin', true)}"></div>
+        </div>
         <nav class="nav flex-column mt-2">
             <a class="nav-link" th:classappend="${active == 'dashboard'} ? 'active'" th:href="@{/admin/dashboard}">
                 📊 Dashboard
@@ -36,11 +39,17 @@
             <a class="nav-link" th:classappend="${active == 'pipeline'} ? 'active'" th:href="@{/admin/pipeline}">
                 🗂️ Pipeline Board
             </a>
+            <a class="nav-link" th:classappend="${active == 'interviews'} ? 'active'" th:href="@{/admin/interviews}">
+                📅 Interviews
+            </a>
             <a class="nav-link" th:classappend="${active == 'analytics'} ? 'active'" th:href="@{/admin/analytics}">
                 📈 Analytics
             </a>
             <a class="nav-link" th:classappend="${active == 'policy'} ? 'active'" th:href="@{/admin/policy}">
                 ⚖️ Placement Policy
+            </a>
+            <a class="nav-link" th:classappend="${active == 'audit'} ? 'active'" th:href="@{/admin/audit}">
+                🛡️ Audit Log
             </a>
             <hr style="border-color: rgba(255,255,255,0.1); margin: 0.5rem 1rem;">
             <!-- Logout is a POST so it carries the CSRF token -->
@@ -58,6 +67,7 @@
             <a class="navbar-brand" th:href="@{/admin/dashboard}">
                 🎓 Placement Admin
             </a>
+            <div class="ms-auto me-2" th:replace="~{fragments/common :: bell('admin', true)}"></div>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mobileNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
@@ -88,12 +98,20 @@
                             th:href="@{/admin/pipeline}">Pipeline Board</a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'interviews'} ? 'active'"
+                            th:href="@{/admin/interviews}">Interviews</a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link" th:classappend="${active == 'analytics'} ? 'active'"
                             th:href="@{/admin/analytics}">Analytics</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" th:classappend="${active == 'policy'} ? 'active'"
                             th:href="@{/admin/policy}">Placement Policy</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'audit'} ? 'active'"
+                            th:href="@{/admin/audit}">Audit Log</a>
                     </li>
                     <li class="nav-item">
                         <form th:action="@{/admin/logout}" method="post" class="m-0">

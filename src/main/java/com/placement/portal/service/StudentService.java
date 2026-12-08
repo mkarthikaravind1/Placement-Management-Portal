@@ -48,6 +48,17 @@ public class StudentService {
         return studentRepository.findAllByOrderByNameAsc();
     }
 
+    // Admin list filters: free text (name, roll number, email, skills), department, placed or not
+    public List<Student> search(String q, String department, Boolean placed, java.util.Set<Long> placedIds) {
+        String text = q == null ? "" : q.trim().toLowerCase(java.util.Locale.ROOT);
+        return findAll().stream()
+                .filter(s -> department == null || department.isBlank() || department.equals(s.getDepartment()))
+                .filter(s -> placed == null || placed == placedIds.contains(s.getId()))
+                .filter(s -> text.isEmpty() || java.util.stream.Stream.of(s.getName(), s.getRollNumber(), s.getEmail(), s.getSkills())
+                        .anyMatch(f -> f != null && f.toLowerCase(java.util.Locale.ROOT).contains(text)))
+                .toList();
+    }
+
     // Update student profile.
     // CGPA is deliberately NOT editable by the student - otherwise a student could
     // raise their own CGPA and bypass the job eligibility check.

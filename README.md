@@ -19,7 +19,9 @@ from a central admin dashboard.
 
 - Register and login (with "Remember me"); reset a forgotten password with a 6-digit emailed code
 - View personal dashboard with statistics and a "Placed" banner once selected
-- Browse available job listings, each marked Eligible / Not eligible
+- Browse available job listings, each marked Eligible / Not eligible, with search, an
+  **"Eligible for me"** switch, a minimum-package filter, sorting (closing soonest, highest
+  package, best skill match, newest) and pages
 - View full job details with a criteria checklist explaining exactly why you can or cannot apply
 - Apply for jobs (checked by the placement policy engine)
 - Track every application with a stage progress bar and a timeline of status changes
@@ -27,6 +29,10 @@ from a central admin dashboard.
   **skill-match score** with the skills you have and the ones you are missing
 - Email alerts: new jobs you can apply for, every round you clear, and a reminder two days
   before a deadline for jobs you have not applied to yet
+- See scheduled interviews (date, round, meeting link or venue) on the dashboard and each
+  application, and add them to Google / Outlook / Apple Calendar with an **.ics invite**
+- **Withdraw** an application (with an optional reason); its upcoming interviews are cancelled
+- A **notification bell** with the latest updates (status changes, interviews, new jobs, reminders)
 - View and edit profile and skills
 
 ### Admin
@@ -46,6 +52,18 @@ from a central admin dashboard.
 - Give each job a list of required skills; see each candidate's skill match and resume on the pipeline board
 - Create **recruiter accounts** for a company (a temporary password is emailed), switch them off or delete them
 - Send the "applications close soon" reminders on demand (they also go out every morning at 9)
+- **Schedule interviews** for a round (online link or venue, duration, notes); the student gets an
+  email with a calendar invite; overlapping interviews for the same student are refused;
+  cancelling sends a calendar cancellation
+- **Import students from CSV** (sample file provided; departments like "CSE" are understood). The whole
+  file is checked first and nothing is imported if any row has a problem; each new student is
+  emailed a temporary password
+- Search, filter (stage, job, department, placed) and sort the student and application lists, with pages
+- **Bulk status change**: tick several applications and move them all to a stage at once
+- **Export** applications to Excel or PDF and students to Excel (the download uses the filters on screen)
+- **Audit log** of sign-ins (and failed attempts), status changes, interviews, imports, exports,
+  company/job/recruiter/policy changes and password resets, with filters
+- A notification bell for new applications and withdrawals
 
 ### Recruiter
 
@@ -53,6 +71,8 @@ from a central admin dashboard.
 - Dashboard of their company's jobs with applicant counts
 - Applicants ranked by skill match, with CGPA, backlogs and resume
 - Move candidates to the next round with a note; the student is emailed automatically
+- Schedule and cancel interviews for their own applicants (with calendar invites)
+- A notification bell for new applications and withdrawals at their company
 - A recruiter can only ever see their own company's jobs and applicants
 
 ### Business Rules Enforced
@@ -300,6 +320,9 @@ All sample students use the password: `student123`
 | Admin - Pipeline     | http://localhost:8080/admin/pipeline       |
 | Admin - Analytics    | http://localhost:8080/admin/analytics      |
 | Admin - Policy       | http://localhost:8080/admin/policy         |
+| Admin - Interviews   | http://localhost:8080/admin/interviews     |
+| Admin - Import CSV   | http://localhost:8080/admin/students/import |
+| Admin - Audit Log    | http://localhost:8080/admin/audit          |
 | Recruiter Login      | http://localhost:8080/recruiter/login      |
 | Recruiter Dashboard  | http://localhost:8080/recruiter/dashboard  |
 | Forgot Password      | http://localhost:8080/student/forgot-password |
@@ -436,7 +459,8 @@ The unit tests use Mockito, so they need no database. They cover the business ru
 duplicate applications, every eligibility rule (CGPA, deadline day, department, batch,
 backlogs, the one-offer policy), forward-only stage changes and their history,
 skill extraction and match scores, the forgot-password code rules,
-BCrypt password hashing, and that a student cannot change their own CGPA.
+BCrypt password hashing, that a student cannot change their own CGPA, withdrawing,
+the calendar (.ics) file format, the CSV reader and student import checks, and paging.
 
 ---
 

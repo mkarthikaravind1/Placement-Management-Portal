@@ -85,7 +85,20 @@
                                 </div>
                                 <span th:if="${m == null}" class="small text-muted">No skills listed for this job</span>
                             </td>
-                            <td><span th:replace="~{fragments/common :: statusBadge(${app.status})}"></span></td>
+                            <td>
+                                <span th:replace="~{fragments/common :: statusBadge(${app.status})}"></span>
+                                <div th:each="i : ${interviews[app.id]}" th:if="${i.upcoming}" class="mt-1 d-flex align-items-center gap-1">
+                                    <span class="interview-chip small"
+                                        th:text="|📅 ${i.round.label} · ${#temporals.format(i.startsAt, 'dd MMM, hh:mm a')}|">Interview</span>
+                                    <form th:action="@{/recruiter/interviews/{id}/cancel(id=${i.id})}" method="post"
+                                        onsubmit="return confirm('Cancel this interview? The student will be emailed.')">
+                                        <input type="hidden" name="jobId" th:value="${job.id}">
+                                        <button type="submit" class="btn btn-link btn-sm text-danger p-0" title="Cancel interview">✕</button>
+                                    </form>
+                                </div>
+                                <a th:unless="${app.status.final}" class="small d-block mt-1"
+                                    th:href="@{/recruiter/applications/{id}/interviews/new(id=${app.id})}">📅 Schedule interview</a>
+                            </td>
                             <td>
                                 <form th:unless="${app.status.final}" th:action="@{/recruiter/applications/{id}/status(id=${app.id})}"
                                     method="post" class="d-flex flex-column gap-1">

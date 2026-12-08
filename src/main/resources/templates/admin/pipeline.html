@@ -89,6 +89,8 @@
                                 <a th:if="${app.student.hasResume()}" th:href="@{/admin/students/{id}/resume(id=${app.student.id})}"
                                     target="_blank" draggable="false">📄 Resume</a>
                             </div>
+                            <a th:unless="${app.status.final}" class="d-block mt-1" style="font-size: 0.75rem;" draggable="false"
+                                th:href="@{/admin/applications/{id}/interviews/new(id=${app.id})}">📅 Schedule interview</a>
 
                             <!-- Keyboard / touch alternative to dragging -->
                             <form th:unless="${app.status.final}"

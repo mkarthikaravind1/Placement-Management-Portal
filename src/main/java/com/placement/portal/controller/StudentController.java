@@ -6,6 +6,7 @@ import com.placement.portal.entity.Student;
 import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.EligibilityService;
+import com.placement.portal.service.InterviewService;
 import com.placement.portal.service.PolicyService;
 import com.placement.portal.service.ResumeService;
 import com.placement.portal.service.StudentService;
@@ -35,12 +36,15 @@ public class StudentController {
     private final EligibilityService eligibilityService;
     private final PolicyService policyService;
     private final ResumeService resumeService;
+    private final InterviewService interviewService;
 
     public StudentController(StudentService studentService,
             ApplicationService applicationService,
             EligibilityService eligibilityService,
             PolicyService policyService,
-            ResumeService resumeService) {
+            ResumeService resumeService,
+            InterviewService interviewService) {
+        this.interviewService = interviewService;
         this.resumeService = resumeService;
         this.studentService = studentService;
         this.applicationService = applicationService;
@@ -116,6 +120,7 @@ public class StudentController {
         model.addAttribute("placed", bestOffer.isPresent());
         model.addAttribute("bestOffer", bestOffer.isPresent() ? Job.formatLpa(bestOffer.getAsDouble()) : null);
         model.addAttribute("policy", policyService.get());
+        model.addAttribute("upcomingInterviews", interviewService.upcomingForStudent(student.getId()));
         return "student/dashboard";
     }
 

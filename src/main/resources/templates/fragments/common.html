@@ -43,6 +43,55 @@
         <span th:each="s : ${skills}" class="skill-chip" th:classappend="${kind}" th:text="${s}">Java</span>
     </span>
 
+    <!-- Notification bell with a dropdown of the latest notifications.
+         "bell" comes from GlobalModelAttributes; "area" is student, admin or recruiter;
+         "dark" = true for a light icon on a dark navbar. -->
+    <div th:fragment="bell(area, dark)" class="dropdown bell" th:if="${bell != null}">
+        <button class="btn btn-sm position-relative" type="button" data-bs-toggle="dropdown" aria-expanded="false"
+            th:classappend="${dark} ? 'btn-outline-light' : 'btn-outline-secondary'"
+            th:attr="aria-label=|Notifications, ${bell.unread} unread|">
+            🔔
+            <span th:if="${bell.unread > 0}"
+                class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+                th:text="${bell.unread > 9} ? '9+' : ${bell.unread}">3</span>
+        </button>
+        <div class="dropdown-menu dropdown-menu-end shadow bell-menu p-0">
+            <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                <strong class="small">Notifications</strong>
+                <form th:if="${bell.unread > 0}" th:action="@{/{a}/notifications/read-all(a=${area})}" method="post" class="m-0">
+                    <button type="submit" class="btn btn-link btn-sm p-0 small">Mark all read</button>
+                </form>
+            </div>
+            <div th:if="${bell.latest.isEmpty()}" class="px-3 py-4 text-center text-muted small">No notifications yet</div>
+            <a th:each="n : ${bell.latest}" class="dropdown-item bell-item" th:classappend="${n.read} ? '' : 'unread'"
+                th:href="@{/{a}/notifications/{id}(a=${area},id=${n.id})}">
+                <div class="small text-wrap" th:text="${n.message}">Message</div>
+                <div class="text-muted" style="font-size: 0.72rem;"
+                    th:text="${#temporals.format(n.createdAt, 'dd MMM, hh:mm a')}">01 Jan</div>
+            </a>
+        </div>
+    </div>
+
+    <!-- Pager under a list: "Showing 1-20 of 57" and page links that keep the current filters -->
+    <nav th:fragment="pager(paged)" class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-3"
+        aria-label="Pages">
+        <span class="small text-muted"
+            th:text="${paged.total == 0} ? 'Nothing to show' : |Showing ${paged.from()}-${paged.to()} of ${paged.total}|">Showing</span>
+        <ul class="pagination pagination-sm mb-0" th:if="${paged.pages() > 1}">
+            <li class="page-item" th:classappend="${paged.hasPrevious()} ? '' : 'disabled'">
+                <a class="page-link" th:href="${paged.url(paged.page - 1)}" aria-label="Previous">‹</a>
+            </li>
+            <li th:each="n : ${paged.window()}" class="page-item"
+                th:classappend="${n == paged.page} ? 'active' : (${n == 0} ? 'disabled' : '')">
+                <span th:if="${n == 0}" class="page-link">…</span>
+                <a th:unless="${n == 0}" class="page-link" th:href="${paged.url(n)}" th:text="${n}">1</a>
+            </li>
+            <li class="page-item" th:classappend="${paged.hasNext()} ? '' : 'disabled'">
+                <a class="page-link" th:href="${paged.url(paged.page + 1)}" aria-label="Next">›</a>
+            </li>
+        </ul>
+    </nav>
+
 </body>
 
 </html>

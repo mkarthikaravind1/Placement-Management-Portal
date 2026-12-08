@@ -25,6 +25,9 @@
                     <li class="nav-item">
                         <span class="nav-link text-white-50" th:text="${recruiter.name}">Name</span>
                     </li>
+                    <li class="nav-item ms-lg-2 my-1 my-lg-0">
+                        <div th:replace="~{fragments/common :: bell('recruiter', true)}"></div>
+                    </li>
                     <li class="nav-item ms-lg-2">
                         <form th:action="@{/recruiter/logout}" method="post" class="m-0">
                             <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>

@@ -105,7 +105,8 @@ public class RecruiterService {
         return recruiterRepository.findById(recruiterId).filter(Recruiter::isActive);
     }
 
-    static String temporaryPassword() {
+    // Also used for students created by the CSV import
+    public static String temporaryPassword() {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 10; i++) {
             sb.append(ALPHABET.charAt(RANDOM.nextInt(ALPHABET.length())));

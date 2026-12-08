@@ -34,19 +34,57 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
 
+        <!-- Search and filters -->
+        <form th:action="@{/student/jobs}" method="get" class="filter-bar row g-2 align-items-end mb-3">
+            <div class="col-lg-4 col-md-6">
+                <label for="q" class="form-label small mb-1">Search</label>
+                <input type="search" id="q" name="q" th:value="${q}" class="form-control form-control-sm"
+                    placeholder="Role, company, city or skill">
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <label for="minPackage" class="form-label small mb-1">Min. package (LPA)</label>
+                <input type="number" id="minPackage" name="minPackage" th:value="${minPackage}" min="0" step="0.5"
+                    class="form-control form-control-sm" placeholder="Any">
+            </div>
+            <div class="col-lg-2 col-md-3">
+                <label for="sort" class="form-label small mb-1">Sort by</label>
+                <select id="sort" name="sort" class="form-select form-select-sm">
+                    <option value="deadline" th:selected="${sort == 'deadline'}">Closing soonest</option>
+                    <option value="package" th:selected="${sort == 'package'}">Highest package</option>
+                    <option value="match" th:selected="${sort == 'match'}">Best skill match</option>
+                    <option value="newest" th:selected="${sort == 'newest'}">Newest</option>
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-6">
+                <div class="form-check form-switch mb-1">
+                    <input class="form-check-input" type="checkbox" role="switch" id="eligible" name="eligible" value="true"
+                        th:checked="${eligible}" onchange="this.form.submit()">
+                    <label class="form-check-label small" for="eligible"
+                        th:text="|Eligible for me (${eligibleCount})|">Eligible for me</label>
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-6 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary">Apply</button>
+                <a th:href="@{/student/jobs}" class="btn btn-sm btn-outline-secondary">Clear</a>
+            </div>
+        </form>
+
         <!-- Job Count -->
         <div class="d-flex justify-content-between align-items-center mb-4">
             <h5 class="fw-bold mb-0">
                 Available Positions
-                <span class="badge bg-primary ms-2" th:text="${jobs.size()}">0</span>
+                <span class="badge bg-primary ms-2" th:text="${paged.total}">0</span>
+                <span class="text-muted small fw-normal ms-1" th:if="${paged.total != openCount}"
+                    th:text="|of ${openCount} open|">of 12 open</span>
             </h5>
         </div>
 
         <!-- No Jobs State -->
         <div th:if="${jobs.isEmpty()}" class="empty-state">
             <div style="font-size: 3rem; opacity: 0.3;">📋</div>
-            <h5 class="mt-3">No Jobs Available</h5>
-            <p class="text-muted">There are no active job listings at the moment. Please check back later.</p>
+            <h5 class="mt-3" th:text="${openCount == 0} ? 'No Jobs Available' : 'No jobs match these filters'">No Jobs Available</h5>
+            <p class="text-muted" th:if="${openCount == 0}">There are no active job listings at the moment. Please check back later.</p>
+            <a th:unless="${openCount == 0}" th:href="@{/student/jobs}" class="btn btn-outline-primary btn-sm mt-2">Show all open jobs</a>
         </div>
 
         <!-- Jobs Grid -->
@@ -110,6 +148,7 @@
                 </div>
             </div>
         </div>
+        <nav th:replace="~{fragments/common :: pager(${paged})}"></nav>
 
     </div>
 

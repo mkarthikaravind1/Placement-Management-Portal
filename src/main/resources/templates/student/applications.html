@@ -81,6 +81,34 @@
                         </div>
                     </div>
 
+                    <!-- Interviews for this application -->
+                    <div class="mt-3" th:if="${interviews[app.id] != null}">
+                        <div th:each="i : ${interviews[app.id]}" class="small d-flex flex-wrap align-items-center gap-2 mb-1"
+                            th:classappend="${!i.upcoming} ? 'text-muted'">
+                            <span class="interview-chip" th:classappend="${i.cancelled} ? 'text-decoration-line-through'"
+                                th:text="|📅 ${i.round.label} · ${#temporals.format(i.startsAt, 'EEE dd MMM, hh:mm a')} · ${i.durationMinutes} min|">Interview</span>
+                            <span th:if="${i.cancelled}" class="badge bg-secondary">Cancelled</span>
+                            <th:block th:if="${i.upcoming}">
+                                <span th:text="|${i.mode.label}:|">Online:</span>
+                                <a th:if="${i.onlineLink}" th:href="${i.location}" target="_blank" rel="noopener">join link</a>
+                                <span th:unless="${i.onlineLink}" th:text="${i.location}">Room</span>
+                                <a th:href="@{/student/applications/interviews/{id}/calendar.ics(id=${i.id})}">Add to calendar</a>
+                                <span th:if="${i.notes != null}" class="fst-italic w-100" th:text="${i.notes}">notes</span>
+                            </th:block>
+                        </div>
+                    </div>
+
+                    <!-- Withdraw -->
+                    <details class="mt-3" th:unless="${app.status.final}">
+                        <summary class="small text-danger">Withdraw this application</summary>
+                        <form th:action="@{/student/applications/{id}/withdraw(id=${app.id})}" method="post" class="d-flex flex-wrap gap-2 mt-2"
+                            onsubmit="return confirm('Withdraw this application? This cannot be undone.')">
+                            <input type="text" name="reason" maxlength="300" class="form-control form-control-sm" style="max-width: 360px;"
+                                placeholder="Reason (optional), e.g. accepted another offer">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Withdraw</button>
+                        </form>
+                    </details>
+
                     <!-- Timeline of every status change -->
                     <details class="mt-3" th:if="${timelines[app.id] != null}">
                         <summary class="small fw-semibold text-primary">View timeline</summary>

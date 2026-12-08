@@ -31,12 +31,15 @@ public class PasswordResetService {
     private final RecruiterRepository recruiterRepository;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
+    private final AuditService auditService;
 
     public PasswordResetService(PasswordResetCodeRepository codeRepository,
             StudentRepository studentRepository,
             RecruiterRepository recruiterRepository,
             PasswordEncoder passwordEncoder,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            AuditService auditService) {
+        this.auditService = auditService;
         this.codeRepository = codeRepository;
         this.studentRepository = studentRepository;
         this.recruiterRepository = recruiterRepository;
@@ -101,6 +104,7 @@ public class PasswordResetService {
             recruiterRepository.updatePassword(account.get().id(), hash);
         }
         codeRepository.deleteAllFor(email, type); // a code works only once
+        auditService.recordAs(type.name(), email, "PASSWORD_RESET", "Password changed with an emailed code");
         return "success";
     }
 

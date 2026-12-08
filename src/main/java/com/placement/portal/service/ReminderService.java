@@ -35,11 +35,14 @@ public class ReminderService {
     private final EligibilityService eligibilityService;
     private final NotificationService notificationService;
     private final int daysBefore;
+    private final BellService bellService;
 
     public ReminderService(JobRepository jobRepository, StudentRepository studentRepository,
             ApplicationRepository applicationRepository, PasswordResetCodeRepository resetCodeRepository,
             EligibilityService eligibilityService, NotificationService notificationService,
+            BellService bellService,
             @Value("${portal.reminders.days-before:2}") int daysBefore) {
+        this.bellService = bellService;
         this.jobRepository = jobRepository;
         this.studentRepository = studentRepository;
         this.applicationRepository = applicationRepository;
@@ -53,7 +56,9 @@ public class ReminderService {
     public void dailyJob() {
         int sent = sendDeadlineReminders(LocalDate.now());
         int expired = resetCodeRepository.deleteExpired(LocalDateTime.now());
-        log.info("Daily job: {} deadline reminder(s) sent, {} expired reset code(s) removed", sent, expired);
+        int old = bellService.deleteOld();
+        log.info("Daily job: {} deadline reminder(s) sent, {} expired reset code(s) and {} old notification(s) removed",
+                sent, expired, old);
     }
 
     // Returns how many reminder emails were sent

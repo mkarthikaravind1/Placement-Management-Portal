@@ -107,6 +107,30 @@
         </div>
     </div>
 
+    <!-- Upcoming interviews -->
+    <div class="container mb-4" th:unless="${upcomingInterviews.isEmpty()}">
+        <div class="card border-primary">
+            <div class="card-header bg-primary text-white fw-semibold">📅 Upcoming interviews</div>
+            <ul class="list-group list-group-flush">
+                <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
+                    th:each="i : ${upcomingInterviews}">
+                    <div>
+                        <div class="fw-semibold" th:text="|${i.round.label} round · ${i.application.job.jobTitle} at ${i.application.job.company.name}|">Round</div>
+                        <div class="small text-muted">
+                            <span th:text="${#temporals.format(i.startsAt, 'EEE dd MMM yyyy, hh:mm a')}">date</span>
+                            · <span th:text="|${i.durationMinutes} min|">45 min</span>
+                            · <span th:text="${i.mode.label}">Online</span>:
+                            <a th:if="${i.onlineLink}" th:href="${i.location}" target="_blank" rel="noopener">join link</a>
+                            <span th:unless="${i.onlineLink}" th:text="${i.location}">Room</span>
+                        </div>
+                    </div>
+                    <a class="btn btn-sm btn-outline-primary"
+                        th:href="@{/student/applications/interviews/{id}/calendar.ics(id=${i.id})}">Add to calendar</a>
+                </li>
+            </ul>
+        </div>
+    </div>
+
     <!-- Quick Actions -->
     <div class="container mb-5">
         <h5 class="fw-bold mb-3">Quick Actions</h5>

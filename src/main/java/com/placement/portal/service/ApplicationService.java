@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,11 +26,17 @@ public class ApplicationService {
     private final ApplicationStatusHistoryRepository historyRepository;
     private final EligibilityService eligibilityService;
     private final NotificationService notificationService;
+    private final InterviewService interviewService;
+    private final AuditService auditService;
 
     public ApplicationService(ApplicationRepository applicationRepository,
             ApplicationStatusHistoryRepository historyRepository,
             EligibilityService eligibilityService,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            InterviewService interviewService,
+            AuditService auditService) {
+        this.interviewService = interviewService;
+        this.auditService = auditService;
         this.notificationService = notificationService;
         this.applicationRepository = applicationRepository;
         this.historyRepository = historyRepository;
@@ -84,6 +91,38 @@ public class ApplicationService {
         historyRepository.save(new ApplicationStatusHistory(application, current, target, changedBy,
                 note == null || note.isBlank() ? null : note.trim()));
         notificationService.statusChanged(application, current, target, note);
+        auditService.record("STATUS_CHANGED", application.getStudent().getName() + " (" + application.getJob().getJobTitle()
+                + ", " + application.getJob().getCompany().getName() + "): " + current.getLabel() + " -> "
+                + target.getLabel() + (note == null || note.isBlank() ? "" : " - " + note.trim()));
+        return "success";
+    }
+
+    // The student pulls out of an application that is still in progress. It cannot be undone:
+    // the student cannot apply to the same job again.
+    @Transactional
+    public String withdraw(Student student, Long applicationId, String reason) {
+        Optional<Application> applicationOpt = applicationRepository.findById(applicationId)
+                .filter(a -> a.getStudent().getId().equals(student.getId()));
+        if (applicationOpt.isEmpty()) {
+            return "Application not found";
+        }
+        Application application = applicationOpt.get();
+        Application.Status current = application.getStatus();
+        if (current.isFinal()) {
+            return "This application is already " + current.getLabel() + " and cannot be withdrawn";
+        }
+        String why = reason == null || reason.isBlank() ? null : reason.trim();
+        if (why != null && why.length() > 300) {
+            why = why.substring(0, 300);
+        }
+        application.setStatus(Application.Status.WITHDRAWN);
+        applicationRepository.save(application);
+        historyRepository.save(new ApplicationStatusHistory(application, current, Application.Status.WITHDRAWN,
+                student.getEmail(), why == null ? "Withdrawn by the student" : "Withdrawn: " + why));
+        interviewService.cancelUpcomingFor(application);
+        notificationService.applicationWithdrawn(application, why);
+        auditService.record("APPLICATION_WITHDRAWN", application.getJob().getJobTitle() + " at "
+                + application.getJob().getCompany().getName() + (why == null ? "" : " - " + why));
         return "success";
     }
 
@@ -123,6 +162,68 @@ public class ApplicationService {
     // Get all applications (for admin view)
     public List<Application> findAll() {
         return applicationRepository.findAllWithDetails();
+    }
+
+    // --- Admin list: search, filter, sort (also used by the exports) ---
+
+    public record Filter(String q, Application.Status status, Long jobId, String sort) {
+        public static final List<String> SORTS = List.of("newest", "oldest", "student", "company", "status");
+    }
+
+    public List<Application> search(Filter f) {
+        String q = f.q() == null ? "" : f.q().trim().toLowerCase(java.util.Locale.ROOT);
+        Comparator<Application> order = switch (f.sort() == null ? "newest" : f.sort()) {
+            case "oldest" -> Comparator.comparing(Application::getApplicationDate).thenComparing(Application::getId);
+            case "student" -> Comparator.comparing((Application a) -> a.getStudent().getName(), String.CASE_INSENSITIVE_ORDER);
+            case "company" -> Comparator.comparing((Application a) -> a.getJob().getCompany().getName(), String.CASE_INSENSITIVE_ORDER)
+                    .thenComparing(a -> a.getJob().getJobTitle(), String.CASE_INSENSITIVE_ORDER);
+            case "status" -> Comparator.comparing((Application a) -> a.getStatus().isFinal())
+                    .thenComparing(a -> -a.getStatus().getStep());
+            default -> Comparator.comparing(Application::getApplicationDate).thenComparing(Application::getId).reversed();
+        };
+        return applicationRepository.findAllWithDetails().stream()
+                .filter(a -> f.status() == null || a.getStatus() == f.status())
+                .filter(a -> f.jobId() == null || a.getJob().getId().equals(f.jobId()))
+                .filter(a -> q.isEmpty() || contains(q, a.getStudent().getName(), a.getStudent().getRollNumber(),
+                        a.getStudent().getEmail(), a.getJob().getJobTitle(), a.getJob().getCompany().getName()))
+                .sorted(order)
+                .toList();
+    }
+
+    private static boolean contains(String q, String... fields) {
+        for (String field : fields) {
+            if (field != null && field.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public record BulkResult(int moved, List<String> problems) {
+    }
+
+    // Move several applications at once. Each one goes through the normal checks
+    // (forward-only pipeline, student email, history); the ones that cannot move are reported.
+    public BulkResult bulkChangeStatus(List<Long> ids, Application.Status target, String changedBy, String note) {
+        int moved = 0;
+        List<String> problems = new java.util.ArrayList<>();
+        for (Long id : ids == null ? List.<Long>of() : ids.stream().distinct().toList()) {
+            String result = changeStatus(id, target, changedBy, note);
+            if (result.equals("success")) {
+                moved++;
+            } else {
+                String who = applicationRepository.findById(id).map(a -> a.getStudent().getName()).orElse("#" + id);
+                problems.add(who + ": " + result);
+            }
+        }
+        if (moved > 0) {
+            auditService.record("BULK_STATUS_CHANGED", moved + " application(s) moved to " + target.getLabel());
+        }
+        return new BulkResult(moved, problems);
+    }
+
+    public java.util.Set<Long> placedStudentIds() {
+        return new java.util.HashSet<>(applicationRepository.findStudentIdsWithStatus(Application.Status.SELECTED));
     }
 
     public List<Application> findByJobId(Long jobId) {

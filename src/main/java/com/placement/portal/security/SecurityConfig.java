@@ -4,7 +4,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.DefaultAuthenticationEventPublisher;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -24,6 +26,12 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+
+    private final ApplicationEventPublisher eventPublisher;
+
+    public SecurityConfig(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
 
     // The default UserDetailsService (students). Declaring it as a bean also stops
     // Spring Boot from creating its own in-memory "user" account.
@@ -118,10 +126,13 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private static AuthenticationManager manager(UserDetailsService users, PasswordEncoder encoder) {
+    private AuthenticationManager manager(UserDetailsService users, PasswordEncoder encoder) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(encoder);
-        return new ProviderManager(provider);
+        ProviderManager manager = new ProviderManager(provider);
+        // publish success / failure events so LoginAuditListener can write them to the audit log
+        manager.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher(eventPublisher));
+        return manager;
     }
 
     private static HttpSessionSecurityContextRepository contextRepository(String role) {

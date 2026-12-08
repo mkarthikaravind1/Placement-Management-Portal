@@ -40,6 +40,8 @@ class PasswordResetServiceTest {
     private RecruiterRepository recruiterRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private AuditService auditService;
 
     // Low BCrypt strength keeps the tests fast
     private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
@@ -49,7 +51,7 @@ class PasswordResetServiceTest {
     @BeforeEach
     void setUp() {
         service = new PasswordResetService(codeRepository, studentRepository, recruiterRepository, encoder,
-                notificationService);
+                notificationService, auditService);
         student = new Student("21IT001", "Rahul", "rahul@student.com", "x", "9876543212", "IT", 7.5);
         student.setId(3L);
     }

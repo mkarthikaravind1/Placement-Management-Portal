@@ -30,12 +30,15 @@ public class AdminInsightsController {
     private final AnalyticsService analyticsService;
     private final PolicyService policyService;
     private final SkillService skillService;
+    private final com.placement.portal.service.AuditService auditService;
 
     public AdminInsightsController(JobService jobService,
             ApplicationService applicationService,
             AnalyticsService analyticsService,
             PolicyService policyService,
-            SkillService skillService) {
+            SkillService skillService,
+            com.placement.portal.service.AuditService auditService) {
+        this.auditService = auditService;
         this.skillService = skillService;
         this.jobService = jobService;
         this.applicationService = applicationService;
@@ -133,6 +136,8 @@ public class AdminInsightsController {
             RedirectAttributes redirectAttributes) {
         String result = policyService.update(oneOfferEnabled, dreamPackageLpa);
         if (result.equals("success")) {
+            auditService.record("POLICY_UPDATED", "One offer rule " + (oneOfferEnabled ? "on" : "off")
+                    + ", dream package " + dreamPackageLpa + " LPA");
             redirectAttributes.addFlashAttribute("success", "Placement policy saved");
         } else {
             redirectAttributes.addFlashAttribute("error", result);

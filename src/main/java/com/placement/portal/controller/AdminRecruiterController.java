@@ -17,8 +17,11 @@ public class AdminRecruiterController {
 
     private final CompanyService companyService;
     private final RecruiterService recruiterService;
+    private final com.placement.portal.service.AuditService auditService;
 
-    public AdminRecruiterController(CompanyService companyService, RecruiterService recruiterService) {
+    public AdminRecruiterController(CompanyService companyService, RecruiterService recruiterService,
+            com.placement.portal.service.AuditService auditService) {
+        this.auditService = auditService;
         this.companyService = companyService;
         this.recruiterService = recruiterService;
     }
@@ -40,6 +43,7 @@ public class AdminRecruiterController {
             RedirectAttributes redirectAttributes) {
         RecruiterService.Result result = recruiterService.create(companyId, name, email);
         if (result.ok()) {
+            auditService.record("RECRUITER_CREATED", email + " for company #" + companyId);
             redirectAttributes.addFlashAttribute("success", "Recruiter account created and the sign-in details "
                     + "were emailed to " + email.trim() + ".");
             redirectAttributes.addFlashAttribute("temporaryPassword", result.temporaryPassword());
@@ -56,6 +60,7 @@ public class AdminRecruiterController {
             return notFound(companyId, redirectAttributes);
         }
         RecruiterService.Result result = recruiterService.resetPassword(id);
+        auditService.record("RECRUITER_PASSWORD_RESET", "Recruiter #" + id);
         redirectAttributes.addFlashAttribute("success", "A new temporary password was emailed to the recruiter.");
         redirectAttributes.addFlashAttribute("temporaryPassword", result.temporaryPassword());
         return "redirect:/admin/companies/" + companyId + "/recruiters";
@@ -68,6 +73,7 @@ public class AdminRecruiterController {
             return notFound(companyId, redirectAttributes);
         }
         boolean active = recruiterService.toggleActive(id).orElse(false);
+        auditService.record(active ? "RECRUITER_ENABLED" : "RECRUITER_DISABLED", "Recruiter #" + id);
         redirectAttributes.addFlashAttribute("success", active ? "Account switched on" : "Account switched off");
         return "redirect:/admin/companies/" + companyId + "/recruiters";
     }
@@ -79,6 +85,7 @@ public class AdminRecruiterController {
             return notFound(companyId, redirectAttributes);
         }
         recruiterService.delete(id);
+        auditService.record("RECRUITER_DELETED", "Recruiter #" + id);
         redirectAttributes.addFlashAttribute("success", "Recruiter account deleted");
         return "redirect:/admin/companies/" + companyId + "/recruiters";
     }

@@ -66,6 +66,13 @@
             <version>3.0.5</version>
         </dependency>
 
+        <!-- Excel (.xlsx) exports of applications and students -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.4.0</version>
+        </dependency>
+
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>

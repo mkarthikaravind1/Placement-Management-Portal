@@ -594,3 +594,39 @@ a {
     padding: 1rem;
     background: #f8fafc;
 }
+
+/* ===== Phase 3: notification bell, interviews, filters ===== */
+.bell-menu {
+    width: 330px;
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.bell-item {
+    border-bottom: 1px solid #f1f5f9;
+    padding: 0.55rem 1rem;
+    white-space: normal;
+}
+
+.bell-item.unread {
+    background: #eff6ff;
+    border-left: 3px solid #257de0;
+}
+
+.interview-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 3px 10px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    background: #f5f3ff;
+    border: 1px solid #ddd6fe;
+}
+
+.filter-bar {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 0.75rem 1rem;
+}

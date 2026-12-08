@@ -30,6 +30,9 @@ import java.util.Optional;
 @RequestMapping("/admin")
 public class AdminController {
 
+    static final int STUDENTS_PER_PAGE = 25;
+    static final int APPLICATIONS_PER_PAGE = 20;
+
     private final StudentService studentService;
     private final CompanyService companyService;
     private final JobService jobService;
@@ -38,6 +41,7 @@ public class AdminController {
     private final ResumeService resumeService;
     private final NotificationService notificationService;
     private final ReminderService reminderService;
+    private final com.placement.portal.service.AuditService auditService;
 
     public AdminController(StudentService studentService,
             CompanyService companyService,
@@ -46,7 +50,9 @@ public class AdminController {
             SkillService skillService,
             ResumeService resumeService,
             NotificationService notificationService,
-            ReminderService reminderService) {
+            ReminderService reminderService,
+            com.placement.portal.service.AuditService auditService) {
+        this.auditService = auditService;
         this.notificationService = notificationService;
         this.reminderService = reminderService;
         this.skillService = skillService;
@@ -87,8 +93,20 @@ public class AdminController {
     // --- Students ---
 
     @GetMapping("/students")
-    public String students(Model model) {
-        model.addAttribute("students", studentService.findAll());
+    public String students(@RequestParam(required = false) String q,
+            @RequestParam(required = false) String department,
+            @RequestParam(required = false) Boolean placed,
+            @RequestParam(defaultValue = "1") int page,
+            Model model) {
+        java.util.Set<Long> placedIds = applicationService.placedStudentIds();
+        Paged<com.placement.portal.entity.Student> paged = Paged.of(studentService.search(q, department, placed, placedIds),
+                page, STUDENTS_PER_PAGE, "/admin/students", Paged.params("q", q, "department", department, "placed", placed));
+        model.addAttribute("students", paged.items());
+        model.addAttribute("paged", paged);
+        model.addAttribute("placedIds", placedIds);
+        model.addAttribute("q", q);
+        model.addAttribute("department", department);
+        model.addAttribute("placed", placed);
         return "admin/students";
     }
 
@@ -110,6 +128,8 @@ public class AdminController {
             RedirectAttributes redirectAttributes) {
         String result = studentService.updateAcademics(id, cgpa, activeBacklogs, batchYear);
         if (result.equals("success")) {
+            auditService.record("STUDENT_ACADEMICS_UPDATED", "Student #" + id + ": CGPA " + cgpa + ", backlogs "
+                    + activeBacklogs + ", batch " + batchYear);
             redirectAttributes.addFlashAttribute("success", "Academic details updated");
         } else {
             redirectAttributes.addFlashAttribute("error", result);
@@ -140,6 +160,7 @@ public class AdminController {
             return companyForm(model, company, "/admin/companies/save", "Add Company");
         }
         companyService.save(company);
+        auditService.record("COMPANY_CREATED", company.getName() + " (#" + company.getId() + ")");
         redirectAttributes.addFlashAttribute("success", "Company added successfully");
         return "redirect:/admin/companies";
     }
@@ -177,6 +198,7 @@ public class AdminController {
         company.setLocation(form.getLocation());
         company.setDescription(form.getDescription());
         companyService.save(company);
+        auditService.record("COMPANY_UPDATED", company.getName() + " (#" + company.getId() + ")");
         redirectAttributes.addFlashAttribute("success", "Company updated successfully");
         return "redirect:/admin/companies";
     }
@@ -186,6 +208,7 @@ public class AdminController {
     public String deleteCompany(@PathVariable Long id,
             RedirectAttributes redirectAttributes) {
         if (companyService.deleteById(id)) {
+            auditService.record("COMPANY_DELETED", "Company #" + id + " with its jobs and applications");
             redirectAttributes.addFlashAttribute("success",
                     "Company deleted successfully, along with its jobs and applications");
         } else {
@@ -232,6 +255,7 @@ public class AdminController {
         job.setRequiredSkills(tidySkills(job.getRequiredSkills()));
         jobService.save(job);
         int told = notificationService.newJobPosted(job);
+        auditService.record("JOB_CREATED", job.getJobTitle() + " (#" + job.getId() + ")");
         redirectAttributes.addFlashAttribute("success", "Job added successfully. "
                 + told + " eligible student(s) were emailed about it");
         return "redirect:/admin/jobs";
@@ -284,6 +308,7 @@ public class AdminController {
         job.setRequiredSkills(tidySkills(form.getRequiredSkills()));
         job.setCompany(companyOpt.get());
         jobService.save(job);
+        auditService.record("JOB_UPDATED", job.getJobTitle() + " (#" + job.getId() + ")");
         redirectAttributes.addFlashAttribute("success", "Job updated successfully");
         return "redirect:/admin/jobs";
     }
@@ -292,6 +317,7 @@ public class AdminController {
     @PostMapping("/jobs/send-reminders")
     public String sendReminders(RedirectAttributes redirectAttributes) {
         int sent = reminderService.sendDeadlineReminders(LocalDate.now());
+        auditService.record("REMINDERS_SENT", sent + " deadline reminder(s) sent by hand");
         redirectAttributes.addFlashAttribute("success", sent == 0
                 ? "No reminders to send: no job closes soon, or every eligible student was already reminded"
                 : sent + " deadline reminder email(s) sent");
@@ -303,6 +329,7 @@ public class AdminController {
     public String deleteJob(@PathVariable Long id,
             RedirectAttributes redirectAttributes) {
         if (jobService.deleteById(id)) {
+            auditService.record("JOB_DELETED", "Job #" + id + " with its applications");
             redirectAttributes.addFlashAttribute("success",
                     "Job deleted successfully, along with its applications");
         } else {
@@ -350,9 +377,39 @@ public class AdminController {
     // --- Applications ---
 
     @GetMapping("/applications")
-    public String applications(Model model) {
-        model.addAttribute("applications", applicationService.findAll());
+    public String applications(@RequestParam(required = false) String q,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long jobId,
+            @RequestParam(required = false, defaultValue = "newest") String sort,
+            @RequestParam(defaultValue = "1") int page,
+            Model model) {
+        ApplicationService.Filter filter = applicationFilter(q, status, jobId, sort);
+        Paged<Application> paged = Paged.of(applicationService.search(filter), page, APPLICATIONS_PER_PAGE,
+                "/admin/applications", Paged.params("q", q, "status", filter.status(), "jobId", jobId, "sort", filter.sort()));
+        model.addAttribute("applications", paged.items());
+        model.addAttribute("paged", paged);
+        model.addAttribute("filter", filter);
+        model.addAttribute("statuses", Application.Status.values());
+        model.addAttribute("sorts", ApplicationService.Filter.SORTS);
+        model.addAttribute("jobs", jobService.findAll());
+        // stages every selected application could be moved to (the bulk bar offers them all)
+        model.addAttribute("bulkTargets", java.util.Arrays.stream(Application.Status.values())
+                .filter(st -> st != Application.Status.APPLIED && st != Application.Status.WITHDRAWN).toList());
         return "admin/applications";
+    }
+
+    // Shared with the exports so a download matches what is on screen
+    static ApplicationService.Filter applicationFilter(String q, String status, Long jobId, String sort) {
+        Application.Status st = null;
+        if (status != null && !status.isBlank()) {
+            try {
+                st = Application.Status.valueOf(status);
+            } catch (IllegalArgumentException ignored) {
+                // unknown value: no status filter
+            }
+        }
+        String order = sort != null && ApplicationService.Filter.SORTS.contains(sort) ? sort : "newest";
+        return new ApplicationService.Filter(q == null || q.isBlank() ? null : q.trim(), st, jobId, order);
     }
 
     // Move an application to another pipeline stage (forward only, or Rejected)
