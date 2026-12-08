@@ -49,3 +49,11 @@ spring.thymeleaf.cache=false
 
 # Server
 server.port=8080
+
+# REST API docs (springdoc-openapi): Swagger UI at /swagger-ui.html, JSON at /v3/api-docs/portal-api.
+# Both are on by default; set these to false to hide them (for example on a public server).
+#springdoc.swagger-ui.enabled=false
+#springdoc.api-docs.enabled=false
+
+# Running in Docker? The image does not use this file: it uses the "docker" profile
+# (application-docker.properties) with passwords from environment variables / .env.

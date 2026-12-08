@@ -32,10 +32,14 @@ public class LoginAuditListener {
                 "LOGIN_FAILED", event.getException().getClass().getSimpleName().replace("Exception", ""));
     }
 
-    // /admin/login -> ADMIN, /recruiter/login -> RECRUITER, otherwise STUDENT
+    // /admin/login or /api/admin/** -> ADMIN, /recruiter/login or /api/recruiter/** -> RECRUITER,
+    // otherwise STUDENT
     private static String areaOfRequest() {
         if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs) {
             String uri = attrs.getRequest().getRequestURI();
+            if (uri.startsWith("/api/")) {
+                uri = uri.substring(4);
+            }
             if (uri.startsWith("/admin")) {
                 return "ADMIN";
             }

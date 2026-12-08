@@ -1,6 +1,9 @@
 # Placement Management System
 
-A web-based college placement management system built with Spring Boot, Thymeleaf, and MySQL.
+[![CI](https://github.com/mkarthikaravind1/Placement-Management-Portal/actions/workflows/ci.yml/badge.svg)](https://github.com/mkarthikaravind1/Placement-Management-Portal/actions/workflows/ci.yml)
+
+A web-based college placement management system built with Spring Boot, Thymeleaf, and MySQL,
+with a JSON REST API (Swagger UI), Docker Compose setup and GitHub Actions CI.
 
 ---
 
@@ -89,6 +92,12 @@ from a central admin dashboard.
 - Students cannot change their own CGPA, backlogs or batch (only the admin can)
 - Admin and student logins are kept separate (logging out of one does not log out the other)
 
+### REST API
+
+- A JSON API under `/api/**` for jobs, a student's own data, the admin lists and moving an
+  application through the pipeline; documented with OpenAPI and **Swagger UI**
+  (see [REST API](#rest-api) below)
+
 ---
 
 ## Technology Stack
@@ -103,8 +112,10 @@ from a central admin dashboard.
 | Frontend   | Bootstrap 5, Chart.js 4, HTML5, CSS3 |
 | Email      | Spring Mail + Thymeleaf email templates, Mailpit for testing |
 | Resumes    | Apache PDFBox (reads text from PDFs) |
+| REST API   | Spring MVC + DTO records, springdoc-openapi 3.1 (OpenAPI 3, Swagger UI) |
 | Build Tool | Maven                             |
-| Testing    | JUnit 5, Mockito                  |
+| Testing    | JUnit 5, Mockito, MockMvc, Spring Security Test, H2 (in-memory) |
+| DevOps     | Docker (multi-stage build), Docker Compose, GitHub Actions |
 
 ---
 
@@ -113,7 +124,7 @@ from a central admin dashboard.
 - JDK 26
 - Apache Maven 3.9+
 - MySQL 8.0+
-- Docker Desktop (only for the Mailpit test inbox)
+- Docker Desktop (for the Mailpit test inbox, or to run the whole portal in containers)
 - A code editor (VS Code recommended)
 
 ---
@@ -268,6 +279,51 @@ java -jar target/portal-1.0.0.jar
 
 ## Once started, open your browser and go to: http://localhost:8080
 
+## Run Everything with Docker Compose
+
+No local JDK, Maven or MySQL is needed: Docker builds the app (multi-stage `Dockerfile`:
+Maven build, then a Java 26 JRE image running as a non-root user) and starts it with
+MySQL 8.4 and Mailpit.
+
+1. Create the secrets file from the example and change every password and the key in it
+   (`.env` is git-ignored; nothing secret is committed):
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+2. Build and start:
+
+```powershell
+docker compose up -d --build
+```
+
+3. Open http://localhost:8080 (portal), http://localhost:8080/swagger-ui.html (API) and
+   http://localhost:8025 (Mailpit). The sample data and logins below are loaded on first start.
+
+| Service | What it is | Data |
+| ------- | ---------- | ---- |
+| `app`     | the portal, profile `docker` (`src/main/resources/application-docker.properties`) | resumes on the `uploads` volume |
+| `mysql`   | MySQL 8.4, not published to the host (no clash with a local MySQL) | `mysql-data` volume |
+| `mailpit` | test inbox on ports 1025 / 8025 | none |
+
+All settings come from environment variables (`MYSQL_*`, `REMEMBER_ME_KEY`, and optional
+`APP_PORT`, `PORTAL_BASE_URL`, `TZ`); see `.env.example`. Useful commands:
+
+```powershell
+docker compose logs -f app
+```
+
+```powershell
+docker compose down
+```
+
+`docker compose down -v` also deletes the database and the uploaded resumes.
+`docker compose up -d mailpit` still starts only the test inbox, as before.
+
+---
+
 ## Default Admin Login
 
 | Field    | Value                             |
@@ -327,6 +383,72 @@ All sample students use the password: `student123`
 | Recruiter Dashboard  | http://localhost:8080/recruiter/dashboard  |
 | Forgot Password      | http://localhost:8080/student/forgot-password |
 | Mailpit inbox        | http://localhost:8025                      |
+| Swagger UI (API)     | http://localhost:8080/swagger-ui.html      |
+| OpenAPI JSON         | http://localhost:8080/v3/api-docs/portal-api |
+
+---
+
+## REST API
+
+A JSON API lives under `/api/**`. It returns DTO records (never JPA entities, never password
+hashes), and errors are [RFC 9457 problem details](https://www.rfc-editor.org/rfc/rfc9457)
+(`application/problem+json`).
+
+**Swagger UI:** http://localhost:8080/swagger-ui.html. Click **Authorize** and enter the email
+and password of an account to try the protected endpoints.
+
+### Authentication
+
+- **HTTP Basic, stateless:** send the email and password of an account with every call. Each role
+  has its own URL prefix and is checked against its own account table, exactly like the web
+  logins: a student's credentials do not work on `/api/admin/**`.
+- The API never creates or reads a session, so being logged in to the web portal gives no API
+  access, and a browser cannot be tricked into calling the API with ambient credentials.
+  That is why **CSRF tokens are not needed for `/api/**`** (they stay on for every web form).
+- A missing or wrong password gives `401` (without a `WWW-Authenticate: Basic` header, so a
+  browser never pops up a login box or caches the password).
+- Failed API logins are written to the audit log; successful calls are not (every call logs in).
+
+### Endpoints
+
+| Method | URL | Who | What |
+| ------ | --- | --- | ---- |
+| GET   | `/api/jobs` | anyone | Jobs still open, closing soonest first |
+| GET   | `/api/jobs/{id}` | anyone | One job with its eligibility rules |
+| GET   | `/api/student/me` | student | My profile |
+| GET   | `/api/student/applications` | student | My applications, newest first |
+| GET   | `/api/student/interviews` | student | My upcoming interviews |
+| GET   | `/api/admin/students?q=&department=&placed=&page=&size=` | admin | Students (paged) |
+| GET   | `/api/admin/applications?q=&status=&jobId=&sort=&page=&size=` | admin | Applications (paged) |
+| GET   | `/api/admin/interviews?from=&to=` | admin | Interviews in a window (default: a week ago to 2 months ahead) |
+| PATCH | `/api/admin/applications/{id}/status` | admin | Move an application to another stage |
+| GET   | `/api/recruiter/jobs` | recruiter | My company's jobs |
+| GET   | `/api/recruiter/jobs/{id}/applications` | recruiter | Applicants for one of my company's jobs |
+| PATCH | `/api/recruiter/applications/{id}/status` | recruiter | Move one of my company's applicants |
+
+Paged lists return `{"items": [...], "page": 0, "size": 20, "totalItems": 42, "totalPages": 3}`
+(`page` starts at 0, `size` is at most 100). A recruiter asking for another company's job or
+application gets `404`, the same as for something that does not exist.
+
+### Examples (PowerShell)
+
+```powershell
+curl.exe http://localhost:8080/api/jobs
+```
+
+```powershell
+curl.exe -u admin@placement.com:admin123 "http://localhost:8080/api/admin/applications?status=APPLIED"
+```
+
+```powershell
+$auth = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes("admin@placement.com:admin123"))
+Invoke-RestMethod -Method Patch -Uri http://localhost:8080/api/admin/applications/1/status `
+    -Headers @{ Authorization = "Basic $auth" } -ContentType "application/json" `
+    -Body '{"status":"SHORTLISTED","note":"Cleared the test"}'
+```
+
+The status change follows the same rules as the web pages: forward only (or `REJECTED`),
+`409 Conflict` with the reason otherwise, and the student is emailed.
 
 ---
 
@@ -341,8 +463,18 @@ src/
 │   │   │   ├── PasswordConfig.java            (BCrypt password encoder)
 │   │   │   ├── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
 │   │   │   └── AsyncSchedulingConfig.java     (background emails, daily reminder job)
+│   │   ├── api/                               (REST API)
+│   │   │   ├── JobApiController.java          (/api/jobs, public)
+│   │   │   ├── StudentApiController.java      (/api/student/**)
+│   │   │   ├── AdminApiController.java        (/api/admin/**)
+│   │   │   ├── RecruiterApiController.java    (/api/recruiter/**)
+│   │   │   ├── ApiService.java                (reads data and maps entities to DTOs)
+│   │   │   ├── ApiExceptionHandler.java       (JSON problem-detail errors)
+│   │   │   ├── OpenApiConfig.java             (Swagger UI / OpenAPI description)
+│   │   │   └── dto/                           (JobDto, StudentDto, ApplicationDto, InterviewDto, ...)
 │   │   ├── security/
-│   │   │   ├── SecurityConfig.java            (separate admin and student login chains)
+│   │   │   ├── SecurityConfig.java            (separate admin, recruiter and student login chains)
+│   │   │   ├── ApiSecurityConfig.java         (stateless HTTP Basic chains for /api/**)
 │   │   │   ├── PortalUser.java                (the logged-in user)
 │   │   │   └── PortalUserDetailsServices.java (loads students and admins by email)
 │   │   ├── controller/
@@ -399,6 +531,7 @@ src/
 │   │       └── RecruiterService.java
 │   └── resources/
 │       ├── application.properties.example     (copy to application.properties)
+│       ├── application-docker.properties      (settings for the Docker image; no secrets)
 │       ├── schema.sql
 │       ├── data.sql
 │       ├── static/css/styles.css
@@ -435,16 +568,21 @@ src/
 │               ├── analytics.html
 │               ├── policy.html
 │               └── recruiters.html
-└── test/java/com/placement/portal/
-    ├── entity/
-    │   ├── ApplicationStatusTest.java
-    │   └── JobTest.java
-    └── service/
-        ├── ApplicationServiceTest.java
-        ├── EligibilityServiceTest.java
-        ├── PasswordResetServiceTest.java
-        ├── SkillServiceTest.java
-        └── StudentServiceTest.java
+└── test/
+    ├── resources/application.properties       (tests use in-memory H2, never MySQL)
+    └── java/com/placement/portal/
+        ├── api/ApiIntegrationTest.java        (REST API + its security, MockMvc)
+        ├── web/WebSecurityTest.java           (logins, role and company isolation, CSRF)
+        ├── repository/RepositoryTest.java     (custom JPA queries, @DataJpaTest)
+        ├── support/PortalFixture.java         (test data)
+        ├── controller/PagedTest.java
+        ├── entity/                            (ApplicationStatusTest, JobTest)
+        └── service/                           (unit tests with Mockito)
+
+Dockerfile                  (multi-stage: Maven build, then Java 26 JRE)
+docker-compose.yml          (app + MySQL + Mailpit)
+.env.example                (copy to .env for Docker Compose secrets)
+.github/workflows/ci.yml    (GitHub Actions: tests, then Docker build)
 ```
 
 ---
@@ -455,12 +593,29 @@ src/
 mvn test
 ```
 
-The unit tests use Mockito, so they need no database. They cover the business rules:
-duplicate applications, every eligibility rule (CGPA, deadline day, department, batch,
-backlogs, the one-offer policy), forward-only stage changes and their history,
-skill extraction and match scores, the forgot-password code rules,
-BCrypt password hashing, that a student cannot change their own CGPA, withdrawing,
-the calendar (.ics) file format, the CSV reader and student import checks, and paging.
+No MySQL is needed: `src/test/resources/application.properties` replaces the main
+configuration during tests and uses an in-memory H2 database (MySQL mode).
+
+- **Unit tests** (Mockito) cover the business rules: duplicate applications, every eligibility
+  rule (CGPA, deadline day, department, batch, backlogs, the one-offer policy), forward-only
+  stage changes and their history, skill extraction and match scores, the forgot-password
+  code rules, BCrypt password hashing, that a student cannot change their own CGPA,
+  withdrawing, the calendar (.ics) file format, the CSV reader and student import checks, and paging.
+- **Web security tests** (MockMvc with real form logins): each login opens only its own area,
+  logging out of one keeps the others, a recruiter cannot see or move another company's
+  applicants, a switched-off recruiter cannot log in, and forms without a CSRF token are refused.
+- **API tests** (MockMvc): public vs protected endpoints, role isolation, no session and no
+  CSRF needed for Basic-auth calls, a web session gives no API access, paging and filters,
+  status-change errors (404 / 409 / 400), recruiter company isolation and the OpenAPI document.
+- **Repository tests** (`@DataJpaTest`): the custom queries and the one-application-per-job
+  unique constraint.
+
+## Continuous Integration
+
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request:
+
+1. **Build and test**: Temurin JDK 26, `mvn -B test` (test reports are uploaded if it fails)
+2. **Docker image builds**: builds the `Dockerfile` with Buildx (not pushed anywhere)
 
 ---
 
@@ -509,9 +664,11 @@ the calendar (.ics) file format, the CSV reader and student import checks, and p
 
 ## Notes for Viva
 
-- Authentication uses Spring Security with two filter chains: `/admin/**` and the student
-  side each have their own login page, role and session key, so an admin and a student can
-  be logged in at the same time in one browser
+- Authentication uses Spring Security with separate filter chains: `/admin/**`, `/recruiter/**`
+  and the student side each have their own login page, role and session key, so an admin and a
+  student can be logged in at the same time in one browser
+- The REST API has its own stateless HTTP Basic chains (`ApiSecurityConfig`), one per role,
+  that run before the web chains; with no cookies involved, CSRF does not apply to them
 - Every form carries a CSRF token (added automatically by Thymeleaf); logout is a POST
 - Passwords are hashed with BCrypt; any plain-text password
   (e.g. the sample rows from `data.sql`) is hashed automatically on startup by `PasswordMigrationRunner`

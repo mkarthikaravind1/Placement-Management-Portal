@@ -7,3 +7,6 @@ Notes for Running.txt
 
 # Uploaded resumes (personal data)
 uploads/
+
+# Docker Compose secrets (copy .env.example to .env)
+.env
