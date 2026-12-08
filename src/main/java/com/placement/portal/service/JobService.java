@@ -2,6 +2,7 @@ package com.placement.portal.service;
 
 import com.placement.portal.entity.Job;
 import com.placement.portal.repository.ApplicationRepository;
+import com.placement.portal.repository.ApplicationStatusHistoryRepository;
 import com.placement.portal.repository.JobRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +16,13 @@ public class JobService {
 
     private final JobRepository jobRepository;
     private final ApplicationRepository applicationRepository;
+    private final ApplicationStatusHistoryRepository historyRepository;
 
-    public JobService(JobRepository jobRepository, ApplicationRepository applicationRepository) {
+    public JobService(JobRepository jobRepository, ApplicationRepository applicationRepository,
+            ApplicationStatusHistoryRepository historyRepository) {
         this.jobRepository = jobRepository;
         this.applicationRepository = applicationRepository;
+        this.historyRepository = historyRepository;
     }
 
     // Get all jobs (for admin view)
@@ -28,7 +32,7 @@ public class JobService {
 
     // Get only active jobs (deadline is today or in the future) for students
     public List<Job> findActiveJobs() {
-        return jobRepository.findByDeadlineGreaterThanEqual(LocalDate.now());
+        return jobRepository.findByDeadlineGreaterThanEqualOrderByDeadlineAsc(LocalDate.now());
     }
 
     // Get job by ID
@@ -48,8 +52,9 @@ public class JobService {
         if (!jobRepository.existsById(id)) {
             return false;
         }
+        historyRepository.deleteByJobId(id);
         applicationRepository.deleteByJobId(id);
-        jobRepository.deleteById(id);
+        jobRepository.deleteById(id); // entity delete also removes its department rows
         return true;
     }
 

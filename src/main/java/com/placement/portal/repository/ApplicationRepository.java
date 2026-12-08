@@ -14,8 +14,23 @@ import java.util.List;
 @Repository
 public interface ApplicationRepository extends JpaRepository<Application, Long> {
 
-    @Query("SELECT a FROM Application a JOIN FETCH a.job j JOIN FETCH j.company WHERE a.student = :student")
+    @Query("SELECT a FROM Application a JOIN FETCH a.job j JOIN FETCH j.company "
+            + "WHERE a.student = :student ORDER BY a.applicationDate DESC, a.id DESC")
     List<Application> findByStudentWithDetails(@Param("student") Student student);
+
+    // One query for the admin list instead of one extra query per row (N+1)
+    @Query("SELECT a FROM Application a JOIN FETCH a.student JOIN FETCH a.job j JOIN FETCH j.company "
+            + "ORDER BY a.applicationDate DESC, a.id DESC")
+    List<Application> findAllWithDetails();
+
+    @Query("SELECT a FROM Application a JOIN FETCH a.student JOIN FETCH a.job j JOIN FETCH j.company "
+            + "WHERE j.id = :jobId ORDER BY a.applicationDate, a.id")
+    List<Application> findByJobIdWithDetails(@Param("jobId") Long jobId);
+
+    @Query("SELECT a FROM Application a JOIN FETCH a.job j JOIN FETCH j.company "
+            + "WHERE a.student = :student AND a.status = :status")
+    List<Application> findByStudentAndStatus(@Param("student") Student student,
+            @Param("status") Application.Status status);
 
     boolean existsByStudentAndJob(Student student, Job job);
 

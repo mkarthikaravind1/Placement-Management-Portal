@@ -8,12 +8,15 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
     Optional<Student> findByEmail(String email);
+
+    List<Student> findAllByOrderByNameAsc();
 
     boolean existsByEmail(String email);
 
@@ -26,8 +29,11 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("UPDATE Student s SET s.password = :password WHERE s.id = :id")
     void updatePassword(@Param("id") Long id, @Param("password") String password);
 
+    // Academic details are controlled by the admin only
     @Transactional
     @Modifying
-    @Query("UPDATE Student s SET s.cgpa = :cgpa WHERE s.id = :id")
-    int updateCgpa(@Param("id") Long id, @Param("cgpa") Double cgpa);
+    @Query("UPDATE Student s SET s.cgpa = :cgpa, s.activeBacklogs = :backlogs, s.batchYear = :batchYear "
+            + "WHERE s.id = :id")
+    int updateAcademics(@Param("id") Long id, @Param("cgpa") Double cgpa,
+            @Param("backlogs") Integer backlogs, @Param("batchYear") Integer batchYear);
 }

@@ -2,15 +2,20 @@ package com.placement.portal.controller;
 
 import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Student;
+import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
+import com.placement.portal.service.EligibilityService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.StudentService;
-import jakarta.servlet.http.HttpSession;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Controller
@@ -20,56 +25,58 @@ public class JobController {
     private final JobService jobService;
     private final StudentService studentService;
     private final ApplicationService applicationService;
+    private final EligibilityService eligibilityService;
 
     public JobController(JobService jobService,
             StudentService studentService,
-            ApplicationService applicationService) {
+            ApplicationService applicationService,
+            EligibilityService eligibilityService) {
         this.jobService = jobService;
         this.studentService = studentService;
         this.applicationService = applicationService;
+        this.eligibilityService = eligibilityService;
     }
 
-    // List all active jobs for students
+    // List all open jobs, each marked eligible / not eligible for this student
     @GetMapping
-    public String listJobs(HttpSession session, Model model) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
+    public String listJobs(@AuthenticationPrincipal PortalUser user, Model model) {
+        Optional<Student> studentOpt = studentService.findById(user.getId());
+        if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
-        model.addAttribute("jobs", jobService.findActiveJobs());
+        List<Job> jobs = jobService.findActiveJobs();
+        EligibilityService.EligibilityContext eligibility = eligibilityService.contextFor(studentOpt.get());
+        Map<Long, List<String>> reasons = new HashMap<>();
+        for (Job job : jobs) {
+            reasons.put(job.getId(), eligibility.check(job));
+        }
+        model.addAttribute("jobs", jobs);
+        model.addAttribute("reasons", reasons);
         return "student/jobs";
     }
 
-    // View job details
+    // View job details with the full eligibility checklist
     @GetMapping("/{id}")
     public String jobDetails(@PathVariable Long id,
-            HttpSession session,
+            @AuthenticationPrincipal PortalUser user,
             Model model,
             RedirectAttributes redirectAttributes) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-
         Optional<Job> jobOpt = jobService.findById(id);
         if (jobOpt.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "Job not found");
             return "redirect:/student/jobs";
         }
-
-        Optional<Student> studentOpt = studentService.findById(studentId);
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
 
         Job job = jobOpt.get();
         Student student = studentOpt.get();
-        boolean alreadyApplied = applicationService.hasApplied(student, job);
-
         model.addAttribute("job", job);
         model.addAttribute("student", student);
-        model.addAttribute("alreadyApplied", alreadyApplied);
-
+        model.addAttribute("alreadyApplied", applicationService.hasApplied(student, job));
+        model.addAttribute("reasons", eligibilityService.check(student, job));
         return "student/job-details";
     }
 }

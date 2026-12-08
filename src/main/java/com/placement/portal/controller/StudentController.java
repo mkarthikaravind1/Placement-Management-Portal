@@ -1,12 +1,15 @@
 package com.placement.portal.controller;
 
 import com.placement.portal.entity.Application;
+import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Student;
+import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
+import com.placement.portal.service.EligibilityService;
+import com.placement.portal.service.PolicyService;
 import com.placement.portal.service.StudentService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -15,18 +18,27 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.Optional;
+import java.util.OptionalDouble;
 
+// Login and logout POSTs are handled by Spring Security (security/SecurityConfig);
+// this controller only shows the login page.
 @Controller
 @RequestMapping("/student")
 public class StudentController {
 
     private final StudentService studentService;
     private final ApplicationService applicationService;
+    private final EligibilityService eligibilityService;
+    private final PolicyService policyService;
 
     public StudentController(StudentService studentService,
-            ApplicationService applicationService) {
+            ApplicationService applicationService,
+            EligibilityService eligibilityService,
+            PolicyService policyService) {
         this.studentService = studentService;
         this.applicationService = applicationService;
+        this.eligibilityService = eligibilityService;
+        this.policyService = policyService;
     }
 
     // Never let a form set the primary key: a POST with "id=1" would otherwise
@@ -43,24 +55,6 @@ public class StudentController {
         return "student/login";
     }
 
-    @PostMapping("/login")
-    public String login(@RequestParam String email,
-            @RequestParam String password,
-            HttpServletRequest request,
-            HttpSession session,
-            RedirectAttributes redirectAttributes) {
-        Optional<Student> studentOpt = studentService.login(email.trim(), password);
-        if (studentOpt.isPresent()) {
-            // Issue a new session id after login (prevents session fixation)
-            request.changeSessionId();
-            session.setAttribute("studentId", studentOpt.get().getId());
-            session.setAttribute("studentName", studentOpt.get().getName());
-            return "redirect:/student/dashboard";
-        }
-        redirectAttributes.addFlashAttribute("error", "Invalid email or password");
-        return "redirect:/student/login";
-    }
-
     // --- Register ---
 
     @GetMapping("/register")
@@ -74,8 +68,12 @@ public class StudentController {
             BindingResult result,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (result.hasErrors()) {
-            model.addAttribute("error", ValidationMessages.join(result));
+        if (result.hasErrors() || student.getBatchYear() == null) {
+            String errors = ValidationMessages.join(result);
+            if (student.getBatchYear() == null && result.getFieldError("batchYear") == null) {
+                errors = (errors.isEmpty() ? "" : errors + ". ") + "Batch (graduation) year is required";
+            }
+            model.addAttribute("error", errors);
             return "student/register";
         }
         String outcome = studentService.register(student);
@@ -91,40 +89,33 @@ public class StudentController {
     // --- Dashboard ---
 
     @GetMapping("/dashboard")
-    public String dashboard(HttpSession session, Model model) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        Optional<Student> studentOpt = studentService.findById(studentId);
+    public String dashboard(@AuthenticationPrincipal PortalUser user, Model model) {
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
         Student student = studentOpt.get();
 
-        long totalApplications = applicationService.countByStudent(student);
-        long shortlisted = applicationService.countByStudentAndStatus(
-                student, Application.Status.SHORTLISTED);
-        long selected = applicationService.countByStudentAndStatus(
-                student, Application.Status.SELECTED);
-
         model.addAttribute("student", student);
-        model.addAttribute("totalApplications", totalApplications);
-        model.addAttribute("shortlisted", shortlisted);
-        model.addAttribute("selected", selected);
+        model.addAttribute("totalApplications", applicationService.countByStudent(student));
+        model.addAttribute("inProgress", applicationService.findByStudentWithDetails(student).stream()
+                .filter(a -> !a.getStatus().isFinal()).count());
+        model.addAttribute("selected",
+                applicationService.countByStudentAndStatus(student, Application.Status.SELECTED));
 
+        // Placement status banner (one-offer policy)
+        OptionalDouble bestOffer = eligibilityService.bestOfferLpa(student);
+        model.addAttribute("placed", bestOffer.isPresent());
+        model.addAttribute("bestOffer", bestOffer.isPresent() ? Job.formatLpa(bestOffer.getAsDouble()) : null);
+        model.addAttribute("policy", policyService.get());
         return "student/dashboard";
     }
 
     // --- Profile ---
 
     @GetMapping("/profile")
-    public String profile(HttpSession session, Model model) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        Optional<Student> studentOpt = studentService.findById(studentId);
+    public String profile(@AuthenticationPrincipal PortalUser user, Model model) {
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
@@ -133,12 +124,8 @@ public class StudentController {
     }
 
     @GetMapping("/profile/edit")
-    public String editProfilePage(HttpSession session, Model model) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        Optional<Student> studentOpt = studentService.findById(studentId);
+    public String editProfilePage(@AuthenticationPrincipal PortalUser user, Model model) {
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
@@ -146,36 +133,20 @@ public class StudentController {
         return "student/edit-profile";
     }
 
-    // CGPA is not accepted here on purpose - only the admin may change it.
+    // CGPA, backlogs and batch are not accepted here on purpose - only the admin may change them.
     @PostMapping("/profile/edit")
     public String editProfile(@RequestParam String name,
             @RequestParam String phone,
             @RequestParam String department,
-            HttpSession session,
+            @AuthenticationPrincipal PortalUser user,
             RedirectAttributes redirectAttributes) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        String result = studentService.updateProfile(studentId, name, phone, department);
+        String result = studentService.updateProfile(user.getId(), name, phone, department);
         if (result.equals("success")) {
-            session.setAttribute("studentName", name.trim());
             redirectAttributes.addFlashAttribute("success",
                     "Profile updated successfully");
             return "redirect:/student/profile";
         }
         redirectAttributes.addFlashAttribute("error", result);
         return "redirect:/student/profile/edit";
-    }
-
-    // --- Logout ---
-
-    // Only remove the student's own attributes, so an admin logged in
-    // in the same browser is not logged out as well.
-    @GetMapping("/logout")
-    public String logout(HttpSession session) {
-        session.removeAttribute("studentId");
-        session.removeAttribute("studentName");
-        return "redirect:/";
     }
 }

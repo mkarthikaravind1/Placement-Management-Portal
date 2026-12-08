@@ -88,13 +88,14 @@
                                                 required>
                                         </div>
 
-                                        <!-- Salary -->
+                                        <!-- Package (numeric, so packages can be compared and analysed) -->
                                         <div class="col-md-6">
-                                            <label for="salary" class="form-label">
-                                                Salary <span class="text-danger">*</span>
+                                            <label for="packageLpa" class="form-label">
+                                                Package (LPA) <span class="text-danger">*</span>
                                             </label>
-                                            <input type="text" class="form-control" id="salary" name="salary"
-                                                th:value="${job.salary}" placeholder="e.g. 6 LPA" required>
+                                            <input type="number" class="form-control" id="packageLpa" name="packageLpa"
+                                                th:value="${job.packageLpa}" placeholder="e.g. 6.5" step="0.01" min="0.01"
+                                                max="500" required>
                                         </div>
 
                                         <!-- Minimum CGPA -->
@@ -114,6 +115,44 @@
                                             </label>
                                             <input type="date" class="form-control" id="deadline" name="deadline"
                                                 th:value="${job.deadline}" required>
+                                        </div>
+
+                                        <!-- Eligibility criteria (placement policy engine) -->
+                                        <div class="col-12">
+                                            <hr>
+                                            <h6 class="fw-bold mb-1">Eligibility criteria</h6>
+                                            <p class="text-muted small mb-2">Leave a field empty for no restriction.</p>
+                                        </div>
+
+                                        <div class="col-12">
+                                            <div class="form-label">Eligible departments
+                                                <span class="text-muted small">(none ticked = all departments)</span>
+                                            </div>
+                                            <div class="row row-cols-1 row-cols-md-2 g-1">
+                                                <div class="col" th:each="d, st : ${departments}">
+                                                    <div class="form-check">
+                                                        <input class="form-check-input" type="checkbox"
+                                                            name="eligibleDepartments" th:value="${d}"
+                                                            th:id="|dept${st.index}|"
+                                                            th:checked="${job.eligibleDepartments.contains(d)}">
+                                                        <label class="form-check-label" th:for="|dept${st.index}|"
+                                                            th:text="${d}">Department</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="maxBacklogs" class="form-label">Max active backlogs</label>
+                                            <input type="number" class="form-control" id="maxBacklogs" name="maxBacklogs"
+                                                th:value="${job.maxBacklogs}" placeholder="No limit" min="0" max="50">
+                                        </div>
+
+                                        <div class="col-md-6">
+                                            <label for="eligibleBatchYear" class="form-label">Batch (pass-out year)</label>
+                                            <input type="number" class="form-control" id="eligibleBatchYear"
+                                                name="eligibleBatchYear" th:value="${job.eligibleBatchYear}"
+                                                placeholder="Any batch" min="2000" max="2100">
                                         </div>
 
                                         <!-- Description -->

@@ -33,12 +33,6 @@ public class StudentService {
         return "success";
     }
 
-    // Login - returns the student if credentials match, empty otherwise
-    public Optional<Student> login(String email, String password) {
-        return studentRepository.findByEmail(email)
-                .filter(student -> passwordEncoder.matches(password, student.getPassword()));
-    }
-
     // Get student by ID
     public Optional<Student> findById(Long id) {
         return studentRepository.findById(id);
@@ -46,7 +40,7 @@ public class StudentService {
 
     // Get all students (for admin view)
     public List<Student> findAll() {
-        return studentRepository.findAll();
+        return studentRepository.findAllByOrderByNameAsc();
     }
 
     // Update student profile.
@@ -74,12 +68,18 @@ public class StudentService {
         return "success";
     }
 
-    // Update a student's CGPA - admin only (students cannot change their own CGPA)
-    public String updateCgpa(Long id, Double cgpa) {
+    // Update a student's academic details - admin only (students cannot change these)
+    public String updateAcademics(Long id, Double cgpa, Integer activeBacklogs, Integer batchYear) {
         if (cgpa == null || cgpa < 0.0 || cgpa > 10.0) {
             return "CGPA must be between 0.0 and 10.0";
         }
-        if (studentRepository.updateCgpa(id, cgpa) == 0) {
+        if (activeBacklogs == null || activeBacklogs < 0 || activeBacklogs > 50) {
+            return "Active backlogs must be between 0 and 50";
+        }
+        if (batchYear != null && (batchYear < 2000 || batchYear > 2100)) {
+            return "Enter a valid batch year";
+        }
+        if (studentRepository.updateAcademics(id, cgpa, activeBacklogs, batchYear) == 0) {
             return "Student not found";
         }
         return "success";

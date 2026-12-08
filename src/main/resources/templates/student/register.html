@@ -63,25 +63,36 @@
                         <label for="department" class="form-label">Department</label>
                         <select class="form-select" id="department" name="department" required>
                             <option value="" disabled th:selected="${student.department == null}">Select department</option>
-                            <option value="Computer Science Engineering" th:selected="${student.department == 'Computer Science Engineering'}">Computer Science Engineering</option>
-                            <option value="Information Technology" th:selected="${student.department == 'Information Technology'}">Information Technology</option>
-                            <option value="Electronics and Communication" th:selected="${student.department == 'Electronics and Communication'}">Electronics and Communication</option>
-                            <option value="Electrical Engineering" th:selected="${student.department == 'Electrical Engineering'}">Electrical Engineering</option>
-                            <option value="Mechanical Engineering" th:selected="${student.department == 'Mechanical Engineering'}">Mechanical Engineering</option>
-                            <option value="Civil Engineering" th:selected="${student.department == 'Civil Engineering'}">Civil Engineering</option>
-                            <option value="Artificial Intelligence and Data Science" th:selected="${student.department == 'Artificial Intelligence and Data Science'}">Artificial Intelligence and Data
-                                Science</option>
-                            <option value="Other" th:selected="${student.department == 'Other'}">Other</option>
+                            <option th:each="d : ${departments}" th:value="${d}" th:text="${d}"
+                                th:selected="${student.department == d}">Department</option>
                         </select>
                     </div>
 
-                    <div class="col-12">
+                    <div class="col-md-4">
                         <label for="cgpa" class="form-label">
                             CGPA
-                            <span class="text-muted small">(0.0 - 10.0)</span>
+                            <span class="text-muted small">(0 - 10)</span>
                         </label>
                         <input type="number" class="form-control" id="cgpa" name="cgpa" placeholder="e.g. 8.5" th:value="${student.cgpa}"
                             step="0.01" min="0.0" max="10.0" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="batchYear" class="form-label">Batch (pass-out year)</label>
+                        <input type="number" class="form-control" id="batchYear" name="batchYear" placeholder="e.g. 2027"
+                            th:value="${student.batchYear}" min="2000" max="2100" required>
+                    </div>
+
+                    <div class="col-md-4">
+                        <label for="activeBacklogs" class="form-label">Active backlogs</label>
+                        <input type="number" class="form-control" id="activeBacklogs" name="activeBacklogs"
+                            th:value="${student.activeBacklogs}" min="0" max="50" required>
+                    </div>
+
+                    <div class="col-12">
+                        <p class="text-muted small mb-0">
+                            ℹ️ After registration, CGPA, batch and backlogs can only be changed by the placement office.
+                        </p>
                     </div>
 
                 </div>

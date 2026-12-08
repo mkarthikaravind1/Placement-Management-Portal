@@ -93,18 +93,14 @@
                         </div>
 
                         <div class="mb-3">
-                            <div class="profile-field-label">Salary</div>
-                            <div class="profile-field-value" th:text="${job.salary}">Salary</div>
+                            <div class="profile-field-label">Package</div>
+                            <div class="profile-field-value" th:text="${job.salary}">6 LPA</div>
                         </div>
 
                         <div class="mb-3">
-                            <div class="profile-field-label">Minimum CGPA</div>
-                            <div class="profile-field-value" th:text="${job.minimumCgpa}">7.0</div>
-                        </div>
-
-                        <div class="mb-4">
                             <div class="profile-field-label">Application Deadline</div>
-                            <div class="profile-field-value deadline-near"
+                            <div class="profile-field-value"
+                                th:classappend="${job.deadline.isBefore(#temporals.createToday().plusDays(8))} ? 'deadline-near'"
                                 th:text="${#temporals.format(job.deadline, 'dd MMM yyyy')}">
                                 01 Jan 2026
                             </div>
@@ -112,34 +108,46 @@
 
                         <hr>
 
-                        <!-- Your CGPA -->
-                        <div class="mb-3 p-3 rounded" style="background-color: #f8fafc; border: 1px solid #e2e8f0;">
-                            <div class="profile-field-label">Your CGPA</div>
-                            <div class="fw-bold" th:text="${student.cgpa}"
-                                th:classappend="${student.cgpa >= job.minimumCgpa} ? 'text-success' : 'text-danger'">
-                                8.5
-                            </div>
-                            <small class="text-success" th:if="${student.cgpa >= job.minimumCgpa}">
-                                ✅ You meet the CGPA requirement
-                            </small>
-                            <small class="text-danger" th:unless="${student.cgpa >= job.minimumCgpa}">
-                                ❌ You do not meet the CGPA requirement
-                            </small>
-                        </div>
+                        <!-- Eligibility criteria and how this student matches them -->
+                        <div class="profile-field-label mb-2">Eligibility criteria</div>
+                        <ul class="list-unstyled small requirement-list mb-3">
+                            <li>📊 Minimum CGPA <strong th:text="${job.minimumCgpa}">7.0</strong>
+                                <span class="text-muted" th:text="|(yours: ${student.cgpa})|"></span></li>
+                            <li>🎓 Departments:
+                                <strong th:text="${job.eligibleDepartments.isEmpty()} ? 'All departments' : ${#strings.setJoin(job.eligibleDepartments, ', ')}">All</strong></li>
+                            <li>📅 Batch:
+                                <strong th:text="${job.eligibleBatchYear != null} ? ${job.eligibleBatchYear} : 'Any batch'">Any</strong></li>
+                            <li>📚 Active backlogs allowed:
+                                <strong th:text="${job.maxBacklogs != null} ? ${job.maxBacklogs} : 'No limit'">No limit</strong>
+                                <span class="text-muted" th:text="|(yours: ${student.activeBacklogs})|"></span></li>
+                        </ul>
 
-                        <!-- Apply Button or Already Applied Badge -->
+                        <!-- Apply Button, Already Applied, or the reasons the student cannot apply -->
                         <div th:if="${alreadyApplied}">
                             <div class="alert alert-success text-center mb-0 py-2">
                                 ✅ Already Applied
                             </div>
                         </div>
 
-                        <div th:unless="${alreadyApplied}">
+                        <div th:if="${!alreadyApplied and reasons.isEmpty()}">
+                            <div class="text-success small fw-semibold mb-2">✅ You meet every requirement</div>
                             <form th:action="@{/student/applications/apply/{id}(id=${job.id})}" method="post">
                                 <button type="submit" class="btn btn-primary w-100 btn-lg">
                                     🚀 Apply Now
                                 </button>
                             </form>
+                        </div>
+
+                        <div th:if="${!alreadyApplied and !reasons.isEmpty()}">
+                            <div class="alert alert-danger small mb-2 py-2">
+                                <div class="fw-semibold mb-1">❌ You cannot apply because:</div>
+                                <ul class="mb-0 ps-3">
+                                    <li th:each="r : ${reasons}" th:text="${r}">Reason</li>
+                                </ul>
+                            </div>
+                            <button type="button" class="btn btn-secondary w-100 btn-lg" disabled>
+                                Not eligible
+                            </button>
                         </div>
 
                     </div>

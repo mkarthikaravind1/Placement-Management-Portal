@@ -17,12 +17,12 @@ from a central admin dashboard.
 
 ### Student
 
-- Register and login
-- View personal dashboard with statistics
-- Browse available job listings
-- View full job details
-- Apply for jobs (with eligibility checks)
-- Track application status
+- Register and login (with "Remember me")
+- View personal dashboard with statistics and a "Placed" banner once selected
+- Browse available job listings, each marked Eligible / Not eligible
+- View full job details with a criteria checklist explaining exactly why you can or cannot apply
+- Apply for jobs (checked by the placement policy engine)
+- Track every application with a stage progress bar and a timeline of status changes
 - View and edit profile
 
 ### Admin
@@ -32,16 +32,26 @@ from a central admin dashboard.
 - Add, edit, and delete companies
 - Add, edit, and delete jobs
 - View all registered students
-- View all applications
-- Update application status (Applied / Shortlisted / Selected / Rejected)
+- Edit a student's academics (CGPA, active backlogs, batch year)
+- View all applications and move them to the next stage with an optional note
+- **Pipeline board** - a Kanban board per job: drag candidates through
+  Applied → Shortlisted → Aptitude → Technical → HR → Selected / Rejected
+- **Analytics** - placement rate, offers, highest / median / average package,
+  placement rate by department, offers by company and the hiring funnel (Chart.js)
+- **Placement policy** - switch the one-offer rule on/off and set the dream package
 
 ### Business Rules Enforced
 
 - A student cannot apply for the same job twice
-- A student must meet the minimum CGPA requirement to apply
+- Each job can require a minimum CGPA, specific departments, a batch year and a
+  maximum number of active backlogs; every failed rule is shown to the student
 - A student cannot apply after the job deadline
+- **One-offer policy:** a placed student may only apply to "dream" jobs that pay at least
+  the dream package *and* more than their current best offer (configurable by the admin)
+- Application stages only move forward; Selected and Rejected are final, and every change
+  is recorded with who made it and when
 - Students can only see their own applications
-- Students cannot change their own CGPA (only the admin can, from the Students page)
+- Students cannot change their own CGPA, backlogs or batch (only the admin can)
 - Admin and student logins are kept separate (logging out of one does not log out the other)
 
 ---
@@ -52,11 +62,12 @@ from a central admin dashboard.
 | ---------- | --------------------------------- |
 | Backend    | Java 26, Spring Boot 4.1.0        |
 | Web Layer  | Spring MVC, Thymeleaf             |
+| Security   | Spring Security (BCrypt, CSRF, remember-me) |
 | Validation | Spring Boot Validation            |
 | Database   | MySQL, Spring Data JPA, Hibernate |
-| Frontend   | Bootstrap 5, HTML5, CSS3          |
+| Frontend   | Bootstrap 5, Chart.js 4, HTML5, CSS3 |
 | Build Tool | Maven                             |
-| Testing    | Spring Boot Test                  |
+| Testing    | JUnit 5, Mockito                  |
 
 ---
 
@@ -163,8 +174,10 @@ spring.sql.init.mode=always
 spring.jpa.defer-datasource-initialization=true
 ```
 
-so `schema.sql` and `data.sql` run on every startup and load the sample admin,
-students, companies and jobs. The inserts use `WHERE NOT EXISTS`, so data is never
+so `schema.sql` and `data.sql` run on every startup. `schema.sql` holds small
+migrations Hibernate cannot do by itself (for example widening the status column for the
+new interview stages and filling in the numeric package from the old salary text), and
+`data.sql` loads the sample admin, students, companies and jobs. The inserts use `WHERE NOT EXISTS`, so data is never
 duplicated. Sample passwords are written in plain text in `data.sql` and are
 replaced with BCrypt hashes automatically when the application starts.
 
@@ -240,6 +253,9 @@ All sample students use the password: `student123`
 | Admin - Companies    | http://localhost:8080/admin/companies      |
 | Admin - Jobs         | http://localhost:8080/admin/jobs           |
 | Admin - Applications | http://localhost:8080/admin/applications   |
+| Admin - Pipeline     | http://localhost:8080/admin/pipeline       |
+| Admin - Analytics    | http://localhost:8080/admin/analytics      |
+| Admin - Policy       | http://localhost:8080/admin/policy         |
 
 ---
 
@@ -253,12 +269,18 @@ src/
 │   │   ├── config/
 │   │   │   ├── PasswordConfig.java            (BCrypt password encoder)
 │   │   │   └── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
+│   │   ├── security/
+│   │   │   ├── SecurityConfig.java            (separate admin and student login chains)
+│   │   │   ├── PortalUser.java                (the logged-in user)
+│   │   │   └── PortalUserDetailsServices.java (loads students and admins by email)
 │   │   ├── controller/
 │   │   │   ├── HomeController.java
 │   │   │   ├── StudentController.java
 │   │   │   ├── AdminController.java
 │   │   │   ├── JobController.java
 │   │   │   ├── ApplicationController.java
+│   │   │   ├── AdminInsightsController.java   (pipeline board, analytics, policy)
+│   │   │   ├── GlobalModelAttributes.java     (department list for every page)
 │   │   │   ├── GlobalExceptionHandler.java    (friendly errors instead of Whitelabel pages)
 │   │   │   └── ValidationMessages.java
 │   │   ├── entity/
@@ -266,19 +288,27 @@ src/
 │   │   │   ├── Admin.java
 │   │   │   ├── Company.java
 │   │   │   ├── Job.java
-│   │   │   └── Application.java
+│   │   │   ├── Departments.java
+│   │   │   ├── Application.java               (with the Status pipeline)
+│   │   │   ├── ApplicationStatusHistory.java  (who moved an application, and when)
+│   │   │   └── PlacementPolicy.java
 │   │   ├── repository/
 │   │   │   ├── StudentRepository.java
 │   │   │   ├── AdminRepository.java
 │   │   │   ├── CompanyRepository.java
 │   │   │   ├── JobRepository.java
-│   │   │   └── ApplicationRepository.java
+│   │   │   ├── ApplicationRepository.java
+│   │   │   ├── ApplicationStatusHistoryRepository.java
+│   │   │   └── PlacementPolicyRepository.java
 │   │   └── service/
 │   │       ├── StudentService.java
 │   │       ├── AdminService.java
 │   │       ├── CompanyService.java
 │   │       ├── JobService.java
-│   │       └── ApplicationService.java
+│   │       ├── ApplicationService.java
+│   │       ├── EligibilityService.java        (placement policy engine)
+│   │       ├── PolicyService.java
+│   │       └── AnalyticsService.java
 │   └── resources/
 │       ├── application.properties.example     (copy to application.properties)
 │       ├── schema.sql
@@ -289,7 +319,8 @@ src/
 │           ├── error.html                     (404 / 500 page)
 │           ├── fragments/
 │           │   ├── student.html               (shared student navbar + footer)
-│           │   └── admin.html                 (shared admin sidebar + mobile navbar)
+│           │   ├── admin.html                 (shared admin sidebar + mobile navbar)
+│           │   └── common.html                (status badge + progress bar)
 │           ├── student/
 │           │   ├── login.html
 │           │   ├── register.html
@@ -307,10 +338,18 @@ src/
 │               ├── company-form.html
 │               ├── jobs.html
 │               ├── job-form.html
-│               └── applications.html
-└── test/java/com/placement/portal/service/
-    ├── ApplicationServiceTest.java
-    └── StudentServiceTest.java
+│               ├── applications.html
+│               ├── pipeline.html
+│               ├── analytics.html
+│               └── policy.html
+└── test/java/com/placement/portal/
+    ├── entity/
+    │   ├── ApplicationStatusTest.java
+    │   └── JobTest.java
+    └── service/
+        ├── ApplicationServiceTest.java
+        ├── EligibilityServiceTest.java
+        └── StudentServiceTest.java
 ```
 
 ---
@@ -322,8 +361,9 @@ mvn test
 ```
 
 The unit tests use Mockito, so they need no database. They cover the business rules:
-duplicate applications, the CGPA requirement, the deadline (including the deadline day
-itself), BCrypt password hashing, and that a student cannot change their own CGPA.
+duplicate applications, every eligibility rule (CGPA, deadline day, department, batch,
+backlogs, the one-offer policy), forward-only stage changes and their history,
+BCrypt password hashing, and that a student cannot change their own CGPA.
 
 ---
 
@@ -372,12 +412,16 @@ itself), BCrypt password hashing, and that a student cannot change their own CGP
 
 ## Notes for Viva
 
-- Authentication is session-based using `HttpSession` — no Spring Security
-- Passwords are hashed with BCrypt (`spring-security-crypto`); any plain-text password
+- Authentication uses Spring Security with two filter chains: `/admin/**` and the student
+  side each have their own login page, role and session key, so an admin and a student can
+  be logged in at the same time in one browser
+- Every form carries a CSRF token (added automatically by Thymeleaf); logout is a POST
+- Passwords are hashed with BCrypt; any plain-text password
   (e.g. the sample rows from `data.sql`) is hashed automatically on startup by `PasswordMigrationRunner`
 - No Lombok — all getters, setters, and constructors are written explicitly
-- Business rules (CGPA check, deadline check, duplicate application check)
-  are enforced in `ApplicationService.java`
+- Eligibility rules live in `EligibilityService.java` and return every reason a student is
+  not eligible, so the same check drives the job list, the job page and the apply button
+- Allowed stage changes are defined once on the `Application.Status` enum (`canMoveTo`)
 - The navbar, sidebar and footer are shared Thymeleaf fragments (`templates/fragments/`)
 - The same Thymeleaf form template is reused for both Add and Edit
   (company-form.html and job-form.html) using dynamic `formAction` and `pageTitle`

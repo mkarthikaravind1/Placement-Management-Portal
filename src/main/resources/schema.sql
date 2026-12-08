@@ -1,87 +1,30 @@
 -- =====================================================
--- Placement Management System - Schema
--- Database: placement_management
+-- Placement Management System - schema migrations
 -- =====================================================
+-- Hibernate (spring.jpa.hibernate.ddl-auto=update) creates every table and adds new
+-- columns from the entity classes. This file runs right after Hibernate on every
+-- startup and does only what Hibernate cannot: change an existing column's type and
+-- fill new columns for rows that already existed. Every statement is safe to re-run.
 
--- The database itself is the one named in spring.datasource.url
--- (no USE statement here, so a different database name in the URL still works).
+-- 1. Application status was created as a MySQL ENUM by older versions, which rejects
+--    the new pipeline stages (APTITUDE, TECHNICAL, HR, WITHDRAWN). Store it as text.
+ALTER TABLE applications MODIFY status VARCHAR(30) NOT NULL;
 
--- =====================================================
--- Table: admins
--- =====================================================
-CREATE TABLE IF NOT EXISTS admins (
-    id       BIGINT       NOT NULL AUTO_INCREMENT,
-    name     VARCHAR(255) NOT NULL,
-    email    VARCHAR(255) NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_admins_email (email)
-);
+-- 2. Jobs got a numeric package column; fill it from the old salary text ("6.5 LPA" -> 6.5).
+--    "+ 0" turns the text into a number (CAST ... AS DECIMAL drops the decimals here).
+UPDATE jobs
+SET package_lpa = REGEXP_SUBSTR(salary, '[0-9]+([.][0-9]+)?') + 0
+WHERE (package_lpa IS NULL OR package_lpa = 0)
+  AND salary REGEXP '[0-9]';
 
--- =====================================================
--- Table: students
--- =====================================================
-CREATE TABLE IF NOT EXISTS students (
-    id          BIGINT         NOT NULL AUTO_INCREMENT,
-    roll_number VARCHAR(255)   NOT NULL,
-    name        VARCHAR(255)   NOT NULL,
-    email       VARCHAR(255)   NOT NULL,
-    password    VARCHAR(255)   NOT NULL,
-    phone       VARCHAR(255)   NOT NULL,
-    department  VARCHAR(255)   NOT NULL,
-    cgpa        DOUBLE         NOT NULL,
-    PRIMARY KEY (id),
-    UNIQUE KEY uk_students_email (email),
-    UNIQUE KEY uk_students_roll_number (roll_number)
-);
+-- 3. Give every application that existed before the status history feature
+--    one history entry for its current stage, so timelines and the funnel include it.
+INSERT INTO application_status_history (application_id, from_status, to_status, changed_at, changed_by, note)
+SELECT a.id, NULL, a.status, a.application_date, 'system', 'Recorded before status history was added'
+FROM applications a
+WHERE NOT EXISTS (SELECT 1 FROM application_status_history h WHERE h.application_id = a.id);
 
--- =====================================================
--- Table: companies
--- =====================================================
-CREATE TABLE IF NOT EXISTS companies (
-    id          BIGINT       NOT NULL AUTO_INCREMENT,
-    name        VARCHAR(255) NOT NULL,
-    email       VARCHAR(255) NOT NULL,
-    location    VARCHAR(255) NOT NULL,
-    description TEXT,
-    PRIMARY KEY (id)
-);
-
--- =====================================================
--- Table: jobs
--- =====================================================
-CREATE TABLE IF NOT EXISTS jobs (
-    id           BIGINT         NOT NULL AUTO_INCREMENT,
-    job_title    VARCHAR(255)   NOT NULL,
-    description  TEXT,
-    location     VARCHAR(255)   NOT NULL,
-    salary       VARCHAR(255)   NOT NULL,
-    minimum_cgpa DOUBLE         NOT NULL,
-    deadline     DATE           NOT NULL,
-    company_id   BIGINT         NOT NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT fk_jobs_company
-        FOREIGN KEY (company_id)
-        REFERENCES companies (id)
-        ON DELETE CASCADE
-);
-
--- =====================================================
--- Table: applications
--- =====================================================
-CREATE TABLE IF NOT EXISTS applications (
-    id               BIGINT       NOT NULL AUTO_INCREMENT,
-    student_id       BIGINT       NOT NULL,
-    job_id           BIGINT       NOT NULL,
-    application_date DATE         NOT NULL,
-    status           VARCHAR(50)  NOT NULL,
-    PRIMARY KEY (id),
-    CONSTRAINT fk_applications_student
-        FOREIGN KEY (student_id)
-        REFERENCES students (id)
-        ON DELETE CASCADE,
-    CONSTRAINT fk_applications_job
-        FOREIGN KEY (job_id)
-        REFERENCES jobs (id)
-        ON DELETE CASCADE
-);
+-- 4. The single placement-policy row (one-offer rule on, dream package 8 LPA).
+INSERT INTO placement_policy (id, one_offer_enabled, dream_package_lpa)
+SELECT 1, TRUE, 8.0
+WHERE NOT EXISTS (SELECT 1 FROM placement_policy WHERE id = 1);

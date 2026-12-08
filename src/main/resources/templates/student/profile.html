@@ -79,14 +79,25 @@
                                 <div class="profile-field-value" th:text="${student.department}">CSE</div>
                             </div>
 
+                            <div class="col-md-6">
+                                <div class="profile-field-label">Batch (pass-out year)</div>
+                                <div class="profile-field-value"
+                                    th:text="${student.batchYear != null} ? ${student.batchYear} : 'Not set'">2027</div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="profile-field-label">Active Backlogs</div>
+                                <div class="profile-field-value" th:text="${student.activeBacklogs}">0</div>
+                            </div>
+
                         </div>
 
                         <hr class="mt-4">
 
                         <!-- Note about non-editable fields -->
                         <p class="text-muted small mb-3">
-                            ℹ️ Roll number, email address and CGPA cannot be changed here.
-                            Contact the placement office to correct your CGPA.
+                            ℹ️ Roll number, email, CGPA, batch and backlogs cannot be changed here.
+                            Contact the placement office to correct your academic details.
                         </p>
 
                         <!-- Edit Button -->

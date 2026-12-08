@@ -38,7 +38,10 @@
                             th:href="@{/student/profile}">Profile</a>
                     </li>
                     <li class="nav-item ms-lg-2">
-                        <a class="btn btn-outline-light btn-sm" th:href="@{/student/logout}">Logout</a>
+                        <!-- Logout is a POST so it carries the CSRF token -->
+                        <form th:action="@{/student/logout}" method="post" class="m-0">
+                            <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                        </form>
                     </li>
                 </ul>
             </div>

@@ -55,6 +55,14 @@
                 <div class="card h-100 job-card">
                     <div class="card-body p-4">
 
+                        <!-- Eligibility for this student (placement policy engine) -->
+                        <div class="mb-2" th:with="why=${reasons[job.id]}">
+                            <span th:if="${why.isEmpty()}" class="badge eligible-badge px-2 py-1">✅ You are eligible</span>
+                            <span th:unless="${why.isEmpty()}" class="badge not-eligible-badge px-2 py-1"
+                                th:title="${#strings.listJoin(why, ' • ')}">❌ Not eligible</span>
+                            <div th:unless="${why.isEmpty()}" class="text-muted small mt-1" th:text="${why[0]}">Reason</div>
+                        </div>
+
                         <!-- Job Title & Company -->
                         <h5 class="fw-bold mb-1" th:text="${job.jobTitle}">Job Title</h5>
                         <p class="company-name mb-3">
@@ -79,7 +87,8 @@
                         <!-- Deadline -->
                         <p class="small mb-3">
                             <span class="text-muted">⏰ Deadline: </span>
-                            <span class="fw-semibold deadline-near"
+                            <span class="fw-semibold"
+                                th:classappend="${job.deadline.isBefore(#temporals.createToday().plusDays(8))} ? 'deadline-near'"
                                 th:text="${#temporals.format(job.deadline, 'dd MMM yyyy')}">
                                 01 Jan 2026
                             </span>

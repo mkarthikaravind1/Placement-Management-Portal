@@ -71,7 +71,7 @@
                                         <th>Company</th>
                                         <th>Applied On</th>
                                         <th>Status</th>
-                                        <th class="text-center">Update Status</th>
+                                        <th class="text-center">Move to Stage</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -115,40 +115,25 @@
 
                                         <!-- Current Status Badge -->
                                         <td>
-                                            <span th:if="${app.status.name() == 'APPLIED'}"
-                                                class="badge badge-applied px-3 py-2">
-                                                Applied
-                                            </span>
-                                            <span th:if="${app.status.name() == 'SHORTLISTED'}"
-                                                class="badge badge-shortlisted px-3 py-2">
-                                                Shortlisted
-                                            </span>
-                                            <span th:if="${app.status.name() == 'SELECTED'}"
-                                                class="badge badge-selected px-3 py-2">
-                                                ✅ Selected
-                                            </span>
-                                            <span th:if="${app.status.name() == 'REJECTED'}"
-                                                class="badge badge-rejected px-3 py-2">
-                                                Rejected
-                                            </span>
+                                            <span th:replace="~{fragments/common :: statusBadge(${app.status})}"></span>
                                         </td>
 
-                                        <!-- Update Status Form -->
+                                        <!-- Move to another stage: only the moves the pipeline allows are offered -->
                                         <td class="text-center">
-                                            <form th:action="@{/admin/applications/update-status/{id}
-                                                (id=${app.id})}" method="post"
-                                                class="d-flex gap-1 justify-content-center">
+                                            <form th:unless="${app.status.final}"
+                                                th:action="@{/admin/applications/update-status/{id}(id=${app.id})}"
+                                                method="post" class="d-flex gap-1 justify-content-center">
                                                 <select class="form-select form-select-sm" name="status"
-                                                    style="width: auto; min-width: 130px;">
-                                                    <option th:each="s : ${statuses}" th:value="${s.name()}"
-                                                        th:text="${s.name()}" th:selected="${app.status == s}">
-                                                        STATUS
-                                                    </option>
+                                                    style="width: auto; min-width: 140px;" aria-label="Next stage">
+                                                    <option th:each="s : ${app.status.nextStatuses()}" th:value="${s.name()}"
+                                                        th:text="${s.label}">STATUS</option>
                                                 </select>
-                                                <button type="submit" class="btn btn-sm btn-primary">
-                                                    Update
-                                                </button>
+                                                <input type="text" name="note" class="form-control form-control-sm"
+                                                    style="width: 130px;" maxlength="500" placeholder="Note (optional)"
+                                                    aria-label="Note">
+                                                <button type="submit" class="btn btn-sm btn-primary">Move</button>
                                             </form>
+                                            <span th:if="${app.status.final}" class="text-muted small">Final</span>
                                         </td>
 
                                     </tr>

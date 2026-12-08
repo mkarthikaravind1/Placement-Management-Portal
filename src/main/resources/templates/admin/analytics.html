@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics - Placement Admin</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+    <style>
+        /* Chart colour roles (validated single-series blue; one hue because each chart has one series) */
+        .viz-root {
+            --series-1: #257de0;
+            --grid: #e2e8f0;
+            --text-primary: #1e293b;
+            --text-secondary: #64748b;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="d-flex">
+
+        <!-- Sidebar (shared: fragments/admin.html) -->
+        <div th:replace="~{fragments/admin :: sidebar('analytics')}"></div>
+
+        <!-- Main Content -->
+        <div class="flex-grow-1" style="min-width: 0;">
+
+            <!-- Mobile Navbar (shared: fragments/admin.html) -->
+            <nav th:replace="~{fragments/admin :: mobileNav('analytics')}"></nav>
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <div class="container-fluid px-4">
+                    <h1>Placement Analytics</h1>
+                    <p>How this placement season is going</p>
+                </div>
+            </div>
+
+            <div class="container-fluid px-4 mb-5 viz-root">
+
+                <!-- Headline numbers -->
+                <div class="row g-3 mb-4">
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value" th:text="|${report.placementPercent}%|">0%</div>
+                            <div class="kpi-label">Placement rate</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value" th:text="|${report.placedStudents} / ${report.totalStudents}|">0 / 0</div>
+                            <div class="kpi-label">Students placed</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value" th:text="${report.totalOffers}">0</div>
+                            <div class="kpi-label">Offers made</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value"
+                                th:text="${highestText}">—</div>
+                            <div class="kpi-label">Highest package</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value"
+                                th:text="${medianText}">—</div>
+                            <div class="kpi-label">Median package</div>
+                        </div>
+                    </div>
+                    <div class="col-6 col-xl-2">
+                        <div class="kpi-tile">
+                            <div class="kpi-value"
+                                th:text="${averageText}">—</div>
+                            <div class="kpi-label">Average package</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-4">
+
+                    <!-- Placement % by department -->
+                    <div class="col-xl-6">
+                        <div class="card h-100">
+                            <div class="card-body p-4">
+                                <h6 class="fw-bold mb-1">Placement rate by department</h6>
+                                <p class="text-muted small mb-3">Share of each department's students with at least one offer</p>
+                                <div th:if="${report.departments.isEmpty()}" class="text-muted small">No students yet.</div>
+                                <div th:unless="${report.departments.isEmpty()}" class="chart-box">
+                                    <canvas id="deptChart" role="img" aria-label="Placement rate by department, bar chart"></canvas>
+                                </div>
+                                <details class="mt-3" th:unless="${report.departments.isEmpty()}">
+                                    <summary class="small text-primary">View as table</summary>
+                                    <table class="table table-sm small mt-2 mb-0">
+                                        <thead><tr><th>Department</th><th class="text-end">Students</th><th class="text-end">Placed</th><th class="text-end">Rate</th></tr></thead>
+                                        <tbody>
+                                            <tr th:each="d : ${report.departments}">
+                                                <td th:text="${d.department}">CSE</td>
+                                                <td class="text-end" th:text="${d.students}">0</td>
+                                                <td class="text-end" th:text="${d.placed}">0</td>
+                                                <td class="text-end" th:text="|${d.percent}%|">0%</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Offers by company -->
+                    <div class="col-xl-6">
+                        <div class="card h-100">
+                            <div class="card-body p-4">
+                                <h6 class="fw-bold mb-1">Offers by company</h6>
+                                <p class="text-muted small mb-3">Number of students selected by each company</p>
+                                <div th:if="${report.offersByCompany.isEmpty()}" class="text-muted small">
+                                    No offers yet. Move a candidate to <strong>Selected</strong> on the pipeline board.
+                                </div>
+                                <div th:unless="${report.offersByCompany.isEmpty()}" class="chart-box">
+                                    <canvas id="companyChart" role="img" aria-label="Offers by company, bar chart"></canvas>
+                                </div>
+                                <details class="mt-3" th:unless="${report.offersByCompany.isEmpty()}">
+                                    <summary class="small text-primary">View as table</summary>
+                                    <table class="table table-sm small mt-2 mb-0">
+                                        <thead><tr><th>Company</th><th class="text-end">Offers</th></tr></thead>
+                                        <tbody>
+                                            <tr th:each="c : ${report.offersByCompany}">
+                                                <td th:text="${c.label}">Company</td>
+                                                <td class="text-end" th:text="${#numbers.formatInteger(c.value, 1)}">0</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Hiring funnel -->
+                    <div class="col-12">
+                        <div class="card">
+                            <div class="card-body p-4">
+                                <h6 class="fw-bold mb-1">Hiring funnel</h6>
+                                <p class="text-muted small mb-3">Applications that reached each stage (a rejected application still counts for the stages it passed)</p>
+                                <div th:if="${report.funnel.get(0).value == 0}" class="text-muted small">No applications yet.</div>
+                                <div th:unless="${report.funnel.get(0).value == 0}" class="chart-box">
+                                    <canvas id="funnelChart" role="img" aria-label="Hiring funnel, bar chart"></canvas>
+                                </div>
+                                <details class="mt-3" th:unless="${report.funnel.get(0).value == 0}">
+                                    <summary class="small text-primary">View as table</summary>
+                                    <table class="table table-sm small mt-2 mb-0">
+                                        <thead><tr><th>Stage</th><th class="text-end">Applications</th></tr></thead>
+                                        <tbody>
+                                            <tr th:each="f : ${report.funnel}">
+                                                <td th:text="${f.label}">Applied</td>
+                                                <td class="text-end" th:text="${#numbers.formatInteger(f.value, 1)}">0</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script th:inline="javascript">
+        (function () {
+            if (!window.Chart) return; // offline: the "View as table" sections still show the data
+            const root = getComputedStyle(document.querySelector('.viz-root'));
+            const color = name => root.getPropertyValue(name).trim();
+
+            Chart.defaults.font.family = "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif";
+            Chart.defaults.color = color('--text-secondary');
+
+            // One series per chart: thin horizontal bars from a single baseline,
+            // 4px rounded data end, square at the baseline, recessive grid, no legend
+            // (the card title names the series), hover tooltip on every bar.
+            function barChart(id, labels, values, suffix, max) {
+                const canvas = document.getElementById(id);
+                if (!canvas) return;
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            data: values,
+                            backgroundColor: color('--series-1'),
+                            borderRadius: 4,
+                            borderSkipped: 'start',
+                            maxBarThickness: 24
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: { label: ctx => ' ' + ctx.parsed.x + suffix }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                max: max,
+                                ticks: { precision: 0, callback: v => v + suffix },
+                                grid: { color: color('--grid') },
+                                border: { display: false }
+                            },
+                            y: {
+                                grid: { display: false },
+                                ticks: { color: color('--text-primary') }
+                            }
+                        }
+                    }
+                });
+            }
+
+            barChart('deptChart', /*[[${deptLabels}]]*/[], /*[[${deptValues}]]*/[], '%', 100);
+            barChart('companyChart', /*[[${companyLabels}]]*/[], /*[[${companyValues}]]*/[], '', undefined);
+            barChart('funnelChart', /*[[${funnelLabels}]]*/[], /*[[${funnelValues}]]*/[], '', undefined);
+        })();
+    </script>
+</body>
+
+</html>

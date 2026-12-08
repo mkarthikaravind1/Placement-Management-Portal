@@ -17,6 +17,10 @@ spring.jpa.open-in-view=false
 spring.sql.init.mode=always
 spring.jpa.defer-datasource-initialization=true
 
+# Security
+# Secret used to sign the student "Remember me" cookie - change it to any long random text
+portal.remember-me.key=change-this-remember-me-key
+
 # Thymeleaf
 spring.thymeleaf.cache=false
 

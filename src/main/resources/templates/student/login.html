@@ -24,6 +24,8 @@
             <!-- Flash Messages -->
             <div th:if="${success}" class="alert alert-success py-2" role="alert" th:text="${success}"></div>
             <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
+            <!-- Set by Spring Security when the email or password is wrong -->
+            <div th:if="${param.error}" class="alert alert-danger py-2" role="alert">Invalid email or password</div>
 
             <!-- Login Form -->
             <form th:action="@{/student/login}" method="post">
@@ -34,10 +36,15 @@
                         required autofocus>
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
                     <label for="password" class="form-label">Password</label>
                     <input type="password" class="form-control" id="password" name="password"
                         placeholder="Enter your password" required>
+                </div>
+
+                <div class="form-check mb-4">
+                    <input class="form-check-input" type="checkbox" id="remember-me" name="remember-me">
+                    <label class="form-check-label" for="remember-me">Remember me for 2 weeks</label>
                 </div>
 
                 <div class="d-grid mb-3">

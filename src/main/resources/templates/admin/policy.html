@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Placement Policy - Placement Admin</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+
+<body>
+
+    <div class="d-flex">
+
+        <!-- Sidebar (shared: fragments/admin.html) -->
+        <div th:replace="~{fragments/admin :: sidebar('policy')}"></div>
+
+        <!-- Main Content -->
+        <div class="flex-grow-1">
+
+            <!-- Mobile Navbar (shared: fragments/admin.html) -->
+            <nav th:replace="~{fragments/admin :: mobileNav('policy')}"></nav>
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <div class="container-fluid px-4">
+                    <h1>Placement Policy</h1>
+                    <p>College-wide rules applied to every application</p>
+                </div>
+            </div>
+
+            <div class="container-fluid px-4 mb-5">
+
+                <!-- Flash Messages -->
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <div class="card">
+                            <div class="card-header bg-primary text-white fw-semibold">⚖️ One-offer / dream company rule</div>
+                            <div class="card-body p-4">
+                                <form th:action="@{/admin/policy}" method="post">
+                                    <div class="form-check form-switch mb-3">
+                                        <input class="form-check-input" type="checkbox" role="switch"
+                                            id="oneOfferEnabled" name="oneOfferEnabled" value="true"
+                                            th:checked="${policy.oneOfferEnabled}">
+                                        <label class="form-check-label fw-semibold" for="oneOfferEnabled">
+                                            Enable the one-offer policy
+                                        </label>
+                                    </div>
+
+                                    <div class="mb-3">
+                                        <label for="dreamPackageLpa" class="form-label fw-semibold">Dream package (LPA)</label>
+                                        <input type="number" class="form-control" id="dreamPackageLpa" name="dreamPackageLpa"
+                                            th:value="${policy.dreamPackageLpa}" step="0.01" min="0" max="500" required
+                                            style="max-width: 200px;">
+                                        <div class="form-text">
+                                            Jobs paying at least this much count as "dream" jobs.
+                                        </div>
+                                    </div>
+
+                                    <button type="submit" class="btn btn-primary">💾 Save Policy</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-lg-6">
+                        <div class="card h-100">
+                            <div class="card-header bg-light fw-semibold">ℹ️ How the rules work</div>
+                            <div class="card-body p-4 small">
+                                <p class="mb-2">Before a student can apply, every rule below is checked. The student sees
+                                    the exact reason when a rule fails.</p>
+                                <ul class="mb-3">
+                                    <li><strong>Deadline</strong>: the job must still be open.</li>
+                                    <li><strong>CGPA</strong>: at least the job's minimum.</li>
+                                    <li><strong>Department</strong>: in the job's department list (if it has one).</li>
+                                    <li><strong>Batch</strong>: matches the job's pass-out year (if set).</li>
+                                    <li><strong>Backlogs</strong>: no more than the job allows (if set).</li>
+                                    <li><strong>One offer</strong>: once a student is <em>Selected</em> anywhere, they may
+                                        only apply to dream jobs (package ≥ the dream package) that also pay more than
+                                        their best offer.</li>
+                                </ul>
+                                <p class="text-muted mb-0">Example: with a dream package of 8 LPA, a student placed at
+                                    6.5 LPA can still apply to an 8 LPA job, but not to a 7 LPA job.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+
+</html>

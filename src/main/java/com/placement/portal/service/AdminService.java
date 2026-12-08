@@ -2,26 +2,18 @@ package com.placement.portal.service;
 
 import com.placement.portal.entity.Admin;
 import com.placement.portal.repository.AdminRepository;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
+// Admin login itself is handled by Spring Security (see security/SecurityConfig).
 @Service
 public class AdminService {
 
     private final AdminRepository adminRepository;
-    private final PasswordEncoder passwordEncoder;
 
-    public AdminService(AdminRepository adminRepository, PasswordEncoder passwordEncoder) {
+    public AdminService(AdminRepository adminRepository) {
         this.adminRepository = adminRepository;
-        this.passwordEncoder = passwordEncoder;
-    }
-
-    // Login - returns the admin if credentials match, empty otherwise
-    public Optional<Admin> login(String email, String password) {
-        return adminRepository.findByEmail(email)
-                .filter(admin -> passwordEncoder.matches(password, admin.getPassword()));
     }
 
     // Get admin by ID

@@ -74,8 +74,8 @@
                                         <th>Job Title</th>
                                         <th>Company</th>
                                         <th>Location</th>
-                                        <th>Salary</th>
-                                        <th>Min CGPA</th>
+                                        <th>Package</th>
+                                        <th>Criteria</th>
                                         <th>Deadline</th>
                                         <th class="text-center">Actions</th>
                                     </tr>
@@ -91,20 +91,28 @@
                                         <td th:text="${job.company.name}">Company</td>
                                         <td class="text-muted" th:text="${job.location}">Location</td>
                                         <td th:text="${job.salary}">Salary</td>
-                                        <td>
-                                            <span class="badge bg-light text-dark border" th:text="${job.minimumCgpa}">
-                                                7.0
-                                            </span>
+                                        <td class="small">
+                                            <span class="badge bg-light text-dark border"
+                                                th:text="|CGPA ≥ ${job.minimumCgpa}|">CGPA ≥ 7.0</span>
+                                            <span class="badge bg-light text-dark border" th:if="${job.maxBacklogs != null}"
+                                                th:text="|≤ ${job.maxBacklogs} backlogs|">0 backlogs</span>
+                                            <span class="badge bg-light text-dark border" th:if="${job.eligibleBatchYear != null}"
+                                                th:text="|Batch ${job.eligibleBatchYear}|">2027</span>
+                                            <span class="badge bg-light text-dark border" th:unless="${job.eligibleDepartments.isEmpty()}"
+                                                th:title="${#strings.setJoin(job.eligibleDepartments, ', ')}"
+                                                th:text="|${job.eligibleDepartments.size()} dept(s)|">3 depts</span>
                                         </td>
                                         <td>
                                             <span th:text="${#temporals.format(job.deadline, 'dd MMM yyyy')}"
                                                 th:classappend="${job.deadline.isBefore(
                                                   T(java.time.LocalDate).now())}
-                                                  ? 'text-danger' : 'deadline-near'">
+                                                  ? 'text-danger' : ''">
                                                 01 Jan 2026
                                             </span>
                                         </td>
-                                        <td class="text-center">
+                                        <td class="text-center text-nowrap">
+                                            <a th:href="@{/admin/pipeline(jobId=${job.id})}"
+                                                class="btn btn-sm btn-outline-secondary me-1">🗂️ Pipeline</a>
                                             <a th:href="@{/admin/jobs/edit/{id}(id=${job.id})}"
                                                 class="btn btn-sm btn-outline-primary me-1">
                                                 ✏️ Edit

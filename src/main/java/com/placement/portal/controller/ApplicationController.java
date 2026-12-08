@@ -1,16 +1,19 @@
 package com.placement.portal.controller;
 
+import com.placement.portal.entity.Application;
 import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Student;
+import com.placement.portal.security.PortalUser;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.StudentService;
-import jakarta.servlet.http.HttpSession;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.List;
 import java.util.Optional;
 
 @Controller
@@ -29,33 +32,27 @@ public class ApplicationController {
         this.jobService = jobService;
     }
 
-    // View student's own applications
+    // The student's own applications, each with its stage-by-stage timeline
     @GetMapping
-    public String myApplications(HttpSession session, Model model) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        Optional<Student> studentOpt = studentService.findById(studentId);
+    public String myApplications(@AuthenticationPrincipal PortalUser user, Model model) {
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }
-        Student student = studentOpt.get();
-        // NEW — call the eager-loading version
-        model.addAttribute("applications", applicationService.findByStudentWithDetails(student));
+        List<Application> applications = applicationService.findByStudentWithDetails(studentOpt.get());
+        model.addAttribute("applications", applications);
+        var timelines = applicationService.timelines(applications);
+        model.addAttribute("timelines", timelines);
+        model.addAttribute("reached", applicationService.furthestSteps(applications, timelines));
         return "student/applications";
     }
 
     // Apply for a job
     @PostMapping("/apply/{jobId}")
     public String applyForJob(@PathVariable Long jobId,
-            HttpSession session,
+            @AuthenticationPrincipal PortalUser user,
             RedirectAttributes redirectAttributes) {
-        Long studentId = (Long) session.getAttribute("studentId");
-        if (studentId == null) {
-            return "redirect:/student/login";
-        }
-        Optional<Student> studentOpt = studentService.findById(studentId);
+        Optional<Student> studentOpt = studentService.findById(user.getId());
         if (studentOpt.isEmpty()) {
             return "redirect:/student/login";
         }

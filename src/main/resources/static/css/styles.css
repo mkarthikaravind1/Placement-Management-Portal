@@ -405,3 +405,150 @@ a {
         padding: 1.75rem;
     }
 }
+/* =========================================
+   Phase 1 additions: pipeline stages, eligibility, Kanban board
+   ========================================= */
+
+.badge-round {
+    background-color: #ede9fe;
+    color: #5b21b6;
+}
+
+.badge-withdrawn {
+    background-color: #e2e8f0;
+    color: #475569;
+}
+
+/* Progress bar made of one segment per pipeline stage */
+.pipeline-progress {
+    display: flex;
+    gap: 2px;
+    min-width: 120px;
+}
+
+.pipeline-step {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background-color: #e2e8f0;
+}
+
+.pipeline-step.done {
+    background-color: var(--primary);
+}
+
+.pipeline-step.done-stopped {
+    background-color: #94a3b8;
+}
+
+/* Timeline of status changes */
+.timeline {
+    list-style: none;
+    padding-left: 1rem;
+    margin: 0;
+    border-left: 2px solid #e2e8f0;
+}
+
+.timeline li {
+    position: relative;
+    padding: 0 0 0.75rem 0.75rem;
+}
+
+.timeline li::before {
+    content: "";
+    position: absolute;
+    left: -1.42rem;
+    top: 0.35rem;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--primary);
+}
+
+/* Eligibility */
+.eligible-badge {
+    background-color: #dcfce7;
+    color: #15803d;
+    font-weight: 600;
+}
+
+.not-eligible-badge {
+    background-color: #fee2e2;
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.requirement-list li {
+    margin-bottom: 0.35rem;
+}
+
+/* Kanban board */
+.kanban {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    padding-bottom: 1rem;
+}
+
+.kanban-column {
+    flex: 0 0 220px;
+    background: #f1f5f9;
+    border-radius: var(--border-radius);
+    padding: 0.75rem;
+    min-height: 320px;
+    transition: background-color 0.15s ease, outline-color 0.15s ease;
+    outline: 2px dashed transparent;
+}
+
+.kanban-column.drop-ok {
+    background: #dbeafe;
+    outline-color: var(--primary);
+}
+
+.kanban-column.drop-blocked {
+    background: #fee2e2;
+}
+
+.kanban-card {
+    background: #fff;
+    border-radius: 8px;
+    padding: 0.6rem 0.7rem;
+    margin-bottom: 0.5rem;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    cursor: grab;
+}
+
+.kanban-card.locked {
+    cursor: default;
+    opacity: 0.85;
+}
+
+.kanban-card.dragging {
+    opacity: 0.5;
+}
+
+/* Analytics */
+.chart-box {
+    position: relative;
+    height: 300px;
+}
+
+.kpi-tile {
+    background: #fff;
+    border-radius: var(--border-radius);
+    box-shadow: var(--card-shadow);
+    padding: 1.1rem 1.25rem;
+    height: 100%;
+}
+
+.kpi-tile .kpi-value {
+    font-size: 1.9rem;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #1e293b;
+}
+
+.kpi-tile .kpi-label {
+    font-size: 0.85rem;
+    color: #64748b;
+}

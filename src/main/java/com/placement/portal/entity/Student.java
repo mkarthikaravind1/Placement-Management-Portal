@@ -44,6 +44,18 @@ public class Student {
     @Column(nullable = false)
     private Double cgpa;
 
+    // Year the student graduates, e.g. 2027 (null for accounts created before this field existed)
+    @Min(value = 2000, message = "Enter a valid batch (graduation) year")
+    @Max(value = 2100, message = "Enter a valid batch (graduation) year")
+    @Column(name = "batch_year")
+    private Integer batchYear;
+
+    @NotNull(message = "Active backlogs is required")
+    @Min(value = 0, message = "Active backlogs cannot be negative")
+    @Max(value = 50, message = "Active backlogs looks too high")
+    @Column(name = "active_backlogs", nullable = false)
+    private Integer activeBacklogs = 0;
+
     // --- Constructors ---
 
     public Student() {
@@ -126,5 +138,21 @@ public class Student {
 
     public void setCgpa(Double cgpa) {
         this.cgpa = cgpa;
+    }
+
+    public Integer getBatchYear() {
+        return batchYear;
+    }
+
+    public void setBatchYear(Integer batchYear) {
+        this.batchYear = batchYear;
+    }
+
+    public Integer getActiveBacklogs() {
+        return activeBacklogs;
+    }
+
+    public void setActiveBacklogs(Integer activeBacklogs) {
+        this.activeBacklogs = activeBacklogs;
     }
 }

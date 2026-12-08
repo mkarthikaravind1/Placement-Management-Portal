@@ -36,6 +36,11 @@
         </div>
     </nav>
 
+    <!-- Shown after logging out -->
+    <div th:if="${param.logout}" class="alert alert-success text-center rounded-0 mb-0 py-2" role="alert">
+        You have been logged out.
+    </div>
+
     <!-- Hero Section -->
     <section class="hero-section">
         <div class="container">

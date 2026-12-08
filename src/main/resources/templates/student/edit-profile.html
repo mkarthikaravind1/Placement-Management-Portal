@@ -81,43 +81,15 @@
                                         CGPA
                                         <span class="text-muted small">(updated by the placement office)</span>
                                     </div>
-                                    <div class="form-control bg-light text-muted" th:text="${student.cgpa}">8.5</div>
+                                    <div class="form-control bg-light text-muted"
+                                        th:text="|${student.cgpa}  ·  Batch ${student.batchYear != null ? student.batchYear : '-'}  ·  ${student.activeBacklogs} backlog(s)|">8.5</div>
                                 </div>
 
                                 <div class="col-12">
                                     <label for="department" class="form-label">Department</label>
                                     <select class="form-select" id="department" name="department" required>
-                                        <option value="Computer Science Engineering"
-                                            th:selected="${student.department == 'Computer Science Engineering'}">
-                                            Computer Science Engineering
-                                        </option>
-                                        <option value="Information Technology"
-                                            th:selected="${student.department == 'Information Technology'}">
-                                            Information Technology
-                                        </option>
-                                        <option value="Electronics and Communication"
-                                            th:selected="${student.department == 'Electronics and Communication'}">
-                                            Electronics and Communication
-                                        </option>
-                                        <option value="Electrical Engineering"
-                                            th:selected="${student.department == 'Electrical Engineering'}">
-                                            Electrical Engineering
-                                        </option>
-                                        <option value="Mechanical Engineering"
-                                            th:selected="${student.department == 'Mechanical Engineering'}">
-                                            Mechanical Engineering
-                                        </option>
-                                        <option value="Civil Engineering"
-                                            th:selected="${student.department == 'Civil Engineering'}">
-                                            Civil Engineering
-                                        </option>
-                                        <option value="Artificial Intelligence and Data Science"
-                                            th:selected="${student.department == 'Artificial Intelligence and Data Science'}">
-                                            Artificial Intelligence and Data Science
-                                        </option>
-                                        <option value="Other" th:selected="${student.department == 'Other'}">
-                                            Other
-                                        </option>
+                                        <option th:each="d : ${departments}" th:value="${d}" th:text="${d}"
+                                            th:selected="${student.department == d}">Department</option>
                                     </select>
                                 </div>
 

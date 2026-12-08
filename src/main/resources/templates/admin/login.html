@@ -23,6 +23,8 @@
 
             <!-- Flash Messages -->
             <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
+            <!-- Set by Spring Security when the email or password is wrong -->
+            <div th:if="${param.error}" class="alert alert-danger py-2" role="alert">Invalid email or password</div>
 
             <!-- Login Form -->
             <form th:action="@{/admin/login}" method="post">

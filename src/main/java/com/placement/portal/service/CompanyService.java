@@ -2,6 +2,7 @@ package com.placement.portal.service;
 
 import com.placement.portal.entity.Company;
 import com.placement.portal.repository.ApplicationRepository;
+import com.placement.portal.repository.ApplicationStatusHistoryRepository;
 import com.placement.portal.repository.CompanyRepository;
 import com.placement.portal.repository.JobRepository;
 import org.springframework.stereotype.Service;
@@ -16,13 +17,16 @@ public class CompanyService {
     private final CompanyRepository companyRepository;
     private final JobRepository jobRepository;
     private final ApplicationRepository applicationRepository;
+    private final ApplicationStatusHistoryRepository historyRepository;
 
     public CompanyService(CompanyRepository companyRepository,
             JobRepository jobRepository,
-            ApplicationRepository applicationRepository) {
+            ApplicationRepository applicationRepository,
+            ApplicationStatusHistoryRepository historyRepository) {
         this.companyRepository = companyRepository;
         this.jobRepository = jobRepository;
         this.applicationRepository = applicationRepository;
+        this.historyRepository = historyRepository;
     }
 
     // Get all companies sorted by name
@@ -49,8 +53,10 @@ public class CompanyService {
         if (!companyRepository.existsById(id)) {
             return false;
         }
+        historyRepository.deleteByCompanyId(id);
         applicationRepository.deleteByCompanyId(id);
-        jobRepository.deleteByCompanyId(id);
+        // entity deletes (not a bulk query) so each job's department rows are removed too
+        jobRepository.deleteAll(jobRepository.findByCompanyId(id));
         companyRepository.deleteById(id);
         return true;
     }

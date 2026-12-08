@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- CSRF token for the drag-and-drop requests -->
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
+    <title>Pipeline Board - Placement Admin</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+
+<body>
+
+    <div class="d-flex">
+
+        <!-- Sidebar (shared: fragments/admin.html) -->
+        <div th:replace="~{fragments/admin :: sidebar('pipeline')}"></div>
+
+        <!-- Main Content -->
+        <div class="flex-grow-1" style="min-width: 0;">
+
+            <!-- Mobile Navbar (shared: fragments/admin.html) -->
+            <nav th:replace="~{fragments/admin :: mobileNav('pipeline')}"></nav>
+
+            <!-- Page Header -->
+            <div class="page-header">
+                <div class="container-fluid px-4">
+                    <h1>Hiring Pipeline</h1>
+                    <p>Drag a candidate to the next round. The pipeline only moves forward; Selected and Rejected are final.</p>
+                </div>
+            </div>
+
+            <div class="container-fluid px-4 mb-5">
+
+                <!-- Flash Messages -->
+                <div th:if="${success}" class="alert alert-success alert-dismissible fade show" role="alert">
+                    <span th:text="${success}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+                    <span th:text="${error}"></span>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+                <!-- Result of a drag-and-drop move -->
+                <div id="moveMessage" class="alert d-none" role="status"></div>
+
+                <!-- No jobs yet -->
+                <div th:if="${jobs.isEmpty()}" class="empty-state">
+                    <div style="font-size: 3rem; opacity: 0.3;">🗂️</div>
+                    <h5 class="mt-3">No Jobs Yet</h5>
+                    <p class="text-muted">Add a job first; its applicants will appear here.</p>
+                </div>
+
+                <!-- Job picker -->
+                <form th:unless="${jobs.isEmpty()}" th:action="@{/admin/pipeline}" method="get"
+                    class="d-flex flex-wrap gap-2 align-items-center mb-4">
+                    <label for="jobId" class="fw-semibold">Job:</label>
+                    <select id="jobId" name="jobId" class="form-select" style="max-width: 460px;"
+                        onchange="this.form.submit()">
+                        <option th:each="j : ${jobs}" th:value="${j.id}"
+                            th:text="|${j.jobTitle} — ${j.company.name}|"
+                            th:selected="${job != null and job.id == j.id}">Job</option>
+                    </select>
+                    <noscript><button type="submit" class="btn btn-primary">Show</button></noscript>
+                </form>
+
+                <!-- The board: one column per stage -->
+                <div th:if="${job != null}" class="kanban" id="board">
+                    <div class="kanban-column" th:each="entry : ${columns}" th:attr="data-status=${entry.key.name()}">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-semibold small" th:text="${entry.key.label}">Applied</span>
+                            <span class="badge bg-white text-dark border" th:text="${entry.value.size()}">0</span>
+                        </div>
+
+                        <div class="kanban-card" th:each="app : ${entry.value}"
+                            th:classappend="${app.status.final} ? 'locked'"
+                            th:attr="draggable=${!app.status.final},data-id=${app.id},
+                                data-next=${#strings.listJoin(app.status.nextStatuses().![name()], ',')}">
+                            <div class="fw-semibold small" th:text="${app.student.name}">Student</div>
+                            <div class="text-muted" style="font-size: 0.75rem;"
+                                th:text="|${app.student.rollNumber} · CGPA ${app.student.cgpa}|">21CSE001 · CGPA 8.5</div>
+                            <div class="text-muted" style="font-size: 0.75rem;" th:text="${app.student.department}">CSE</div>
+
+                            <!-- Keyboard / touch alternative to dragging -->
+                            <form th:unless="${app.status.final}"
+                                th:action="@{/admin/applications/update-status/{id}(id=${app.id})}" method="post"
+                                class="d-flex gap-1 mt-2">
+                                <input type="hidden" name="returnTo" th:value="|/admin/pipeline?jobId=${job.id}|">
+                                <select name="status" class="form-select form-select-sm" aria-label="Move to stage">
+                                    <option th:each="s : ${app.status.nextStatuses()}" th:value="${s.name()}"
+                                        th:text="${s.label}">Next</option>
+                                </select>
+                                <button type="submit" class="btn btn-sm btn-outline-primary" title="Move">→</button>
+                            </form>
+                        </div>
+
+                        <div th:if="${entry.value.isEmpty()}" class="text-muted text-center small mt-4">No candidates</div>
+                    </div>
+                </div>
+
+                <p th:if="${job != null and !withdrawn.isEmpty()}" class="text-muted small mt-2"
+                    th:text="|${withdrawn.size()} application(s) withdrawn by the student.|"></p>
+
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Drag-and-drop between columns. Each card lists the stages it may move to
+        // (data-next); other columns refuse the drop. The server checks the move again.
+        (function () {
+            const board = document.getElementById('board');
+            if (!board) return;
+            const csrfToken = document.querySelector('meta[name="_csrf"]').content;
+            const csrfHeader = document.querySelector('meta[name="_csrf_header"]').content;
+            const message = document.getElementById('moveMessage');
+            let dragged = null;
+
+            function allowed(column) {
+                return dragged && dragged.dataset.next.split(',').includes(column.dataset.status);
+            }
+
+            function clearHighlights() {
+                board.querySelectorAll('.kanban-column').forEach(c => c.classList.remove('drop-ok', 'drop-blocked'));
+            }
+
+            board.querySelectorAll('.kanban-card[draggable="true"]').forEach(card => {
+                card.addEventListener('dragstart', e => {
+                    dragged = card;
+                    card.classList.add('dragging');
+                    e.dataTransfer.effectAllowed = 'move';
+                    board.querySelectorAll('.kanban-column').forEach(c =>
+                        c.classList.add(allowed(c) ? 'drop-ok' : 'drop-blocked'));
+                });
+                card.addEventListener('dragend', () => {
+                    card.classList.remove('dragging');
+                    clearHighlights();
+                    dragged = null;
+                });
+            });
+
+            board.querySelectorAll('.kanban-column').forEach(column => {
+                column.addEventListener('dragover', e => {
+                    if (allowed(column)) e.preventDefault(); // only allowed columns accept the drop
+                });
+                column.addEventListener('drop', async e => {
+                    e.preventDefault();
+                    if (!allowed(column)) return;
+                    const body = new URLSearchParams({ applicationId: dragged.dataset.id, status: column.dataset.status });
+                    try {
+                        const response = await fetch('/admin/pipeline/move', {
+                            method: 'POST',
+                            headers: { [csrfHeader]: csrfToken },
+                            body
+                        });
+                        const result = await response.json();
+                        if (result.ok) {
+                            window.location.reload();
+                        } else {
+                            show(result.message, false);
+                        }
+                    } catch (err) {
+                        show('Could not move the application. Please try again.', false);
+                    }
+                });
+            });
+
+            function show(text, ok) {
+                message.textContent = text;
+                message.className = 'alert ' + (ok ? 'alert-success' : 'alert-danger');
+            }
+        })();
+    </script>
+</body>
+
+</html>

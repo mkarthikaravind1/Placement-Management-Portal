@@ -4,7 +4,8 @@
     Shared admin layout pieces. Use them like:
       <div th:replace="~{fragments/admin :: sidebar('jobs')}"></div>
       <nav th:replace="~{fragments/admin :: mobileNav('jobs')}"></nav>
-    "active" is one of: dashboard, students, companies, jobs, applications
+    "active" is one of: dashboard, students, companies, jobs, applications,
+    pipeline, analytics, policy
 -->
 
 <body>
@@ -32,10 +33,22 @@
                 th:href="@{/admin/applications}">
                 📋 Applications
             </a>
-            <hr style="border-color: rgba(255,255,255,0.1); margin: 0.5rem 1rem;">
-            <a class="nav-link text-danger" th:href="@{/admin/logout}">
-                🚪 Logout
+            <a class="nav-link" th:classappend="${active == 'pipeline'} ? 'active'" th:href="@{/admin/pipeline}">
+                🗂️ Pipeline Board
             </a>
+            <a class="nav-link" th:classappend="${active == 'analytics'} ? 'active'" th:href="@{/admin/analytics}">
+                📈 Analytics
+            </a>
+            <a class="nav-link" th:classappend="${active == 'policy'} ? 'active'" th:href="@{/admin/policy}">
+                ⚖️ Placement Policy
+            </a>
+            <hr style="border-color: rgba(255,255,255,0.1); margin: 0.5rem 1rem;">
+            <!-- Logout is a POST so it carries the CSRF token -->
+            <form th:action="@{/admin/logout}" method="post" class="m-0">
+                <button type="submit" class="nav-link text-danger border-0 bg-transparent w-100 text-start">
+                    🚪 Logout
+                </button>
+            </form>
         </nav>
     </div>
 
@@ -71,7 +84,21 @@
                             th:href="@{/admin/applications}">Applications</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link text-danger" th:href="@{/admin/logout}">Logout</a>
+                        <a class="nav-link" th:classappend="${active == 'pipeline'} ? 'active'"
+                            th:href="@{/admin/pipeline}">Pipeline Board</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'analytics'} ? 'active'"
+                            th:href="@{/admin/analytics}">Analytics</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'policy'} ? 'active'"
+                            th:href="@{/admin/policy}">Placement Policy</a>
+                    </li>
+                    <li class="nav-item">
+                        <form th:action="@{/admin/logout}" method="post" class="m-0">
+                            <button type="submit" class="nav-link text-danger border-0 bg-transparent">Logout</button>
+                        </form>
                     </li>
                 </ul>
             </div>

@@ -7,6 +7,8 @@ import org.hibernate.annotations.OnDeleteAction;
 import org.springframework.format.annotation.DateTimeFormat;
 
 import java.time.LocalDate;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "jobs")
@@ -27,7 +29,15 @@ public class Job {
     @Column(nullable = false)
     private String location;
 
-    @NotBlank(message = "Salary is required")
+    // Annual package in LPA (lakhs per annum). Numeric so packages can be compared
+    // (dream-company rule) and analysed (highest / median package).
+    @NotNull(message = "Package (LPA) is required")
+    @DecimalMin(value = "0.0", inclusive = false, message = "Package must be greater than 0")
+    @DecimalMax(value = "500.0", message = "Package looks too high")
+    @Column(name = "package_lpa", nullable = false)
+    private Double packageLpa;
+
+    // Display text such as "6.5 LPA" - always derived from packageLpa before saving.
     @Column(nullable = false)
     private String salary;
 
@@ -42,6 +52,25 @@ public class Job {
     @Column(nullable = false)
     private LocalDate deadline;
 
+    // --- Eligibility criteria (empty / null = no restriction) ---
+
+    // Departments allowed to apply. Empty set = open to all departments.
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "job_departments", joinColumns = @JoinColumn(name = "job_id"))
+    @Column(name = "department", nullable = false)
+    private Set<String> eligibleDepartments = new LinkedHashSet<>();
+
+    // Maximum active backlogs allowed. null = no limit.
+    @Min(value = 0, message = "Max backlogs cannot be negative")
+    @Column(name = "max_backlogs")
+    private Integer maxBacklogs;
+
+    // Graduation year this drive is for. null = any batch.
+    @Min(value = 2000, message = "Enter a valid batch year")
+    @Max(value = 2100, message = "Enter a valid batch year")
+    @Column(name = "eligible_batch_year")
+    private Integer eligibleBatchYear;
+
     @ManyToOne
     @OnDelete(action = OnDeleteAction.CASCADE)
     @JoinColumn(name = "company_id", nullable = false)
@@ -52,15 +81,34 @@ public class Job {
     public Job() {
     }
 
-    public Job(String jobTitle, String description, String location, String salary,
+    public Job(String jobTitle, String description, String location, Double packageLpa,
             Double minimumCgpa, LocalDate deadline, Company company) {
         this.jobTitle = jobTitle;
         this.description = description;
         this.location = location;
-        this.salary = salary;
+        this.packageLpa = packageLpa;
         this.minimumCgpa = minimumCgpa;
         this.deadline = deadline;
         this.company = company;
+    }
+
+    @PrePersist
+    @PreUpdate
+    void deriveSalaryText() {
+        if (packageLpa != null) {
+            this.salary = formatLpa(packageLpa);
+        }
+    }
+
+    // 6.0 -> "6 LPA", 6.5 -> "6.5 LPA"
+    public static String formatLpa(double lpa) {
+        String number = (lpa == Math.floor(lpa)) ? String.valueOf((long) lpa)
+                : String.valueOf(Math.round(lpa * 100) / 100.0);
+        return number + " LPA";
+    }
+
+    public boolean isOpen() {
+        return deadline != null && !deadline.isBefore(LocalDate.now());
     }
 
     // --- Getters ---
@@ -81,8 +129,12 @@ public class Job {
         return location;
     }
 
+    public Double getPackageLpa() {
+        return packageLpa;
+    }
+
     public String getSalary() {
-        return salary;
+        return packageLpa != null ? formatLpa(packageLpa) : salary;
     }
 
     public Double getMinimumCgpa() {
@@ -91,6 +143,18 @@ public class Job {
 
     public LocalDate getDeadline() {
         return deadline;
+    }
+
+    public Set<String> getEligibleDepartments() {
+        return eligibleDepartments;
+    }
+
+    public Integer getMaxBacklogs() {
+        return maxBacklogs;
+    }
+
+    public Integer getEligibleBatchYear() {
+        return eligibleBatchYear;
     }
 
     public Company getCompany() {
@@ -115,8 +179,8 @@ public class Job {
         this.location = location;
     }
 
-    public void setSalary(String salary) {
-        this.salary = salary;
+    public void setPackageLpa(Double packageLpa) {
+        this.packageLpa = packageLpa;
     }
 
     public void setMinimumCgpa(Double minimumCgpa) {
@@ -125,6 +189,19 @@ public class Job {
 
     public void setDeadline(LocalDate deadline) {
         this.deadline = deadline;
+    }
+
+    public void setEligibleDepartments(Set<String> eligibleDepartments) {
+        this.eligibleDepartments = eligibleDepartments == null ? new LinkedHashSet<>()
+                : new LinkedHashSet<>(eligibleDepartments);
+    }
+
+    public void setMaxBacklogs(Integer maxBacklogs) {
+        this.maxBacklogs = maxBacklogs;
+    }
+
+    public void setEligibleBatchYear(Integer eligibleBatchYear) {
+        this.eligibleBatchYear = eligibleBatchYear;
     }
 
     public void setCompany(Company company) {

@@ -67,10 +67,9 @@
                                         <th class="ps-4">#</th>
                                         <th>Name</th>
                                         <th>Roll Number</th>
-                                        <th>Email</th>
-                                        <th>Phone</th>
+                                        <th>Contact</th>
                                         <th>Department</th>
-                                        <th>CGPA</th>
+                                        <th>Academic details <span class="text-muted fw-normal small">(CGPA · backlogs · batch)</span></th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -87,10 +86,10 @@
                                                 21CSE001
                                             </span>
                                         </td>
-                                        <td class="text-muted" th:text="${student.email}">
-                                            email@example.com
+                                        <td class="small">
+                                            <div class="text-muted" th:text="${student.email}">email@example.com</div>
+                                            <div th:text="${student.phone}">9876543210</div>
                                         </td>
-                                        <td th:text="${student.phone}">9876543210</td>
                                         <td>
                                             <span class="badge bg-light text-dark border"
                                                 th:text="${student.department}">
@@ -98,13 +97,20 @@
                                             </span>
                                         </td>
                                         <td>
-                                            <!-- Only the admin can change CGPA -->
-                                            <form th:action="@{/admin/students/{id}/cgpa(id=${student.id})}"
+                                            <!-- Only the admin can change CGPA, backlogs and batch -->
+                                            <form th:action="@{/admin/students/{id}/academics(id=${student.id})}"
                                                 method="post" class="d-flex gap-1 align-items-center">
                                                 <input type="number" name="cgpa" class="form-control form-control-sm fw-semibold"
-                                                    style="width: 85px;" step="0.01" min="0" max="10" required
-                                                    th:value="${student.cgpa}"
-                                                    th:classappend="${student.cgpa >= 7.0} ? 'text-success' : 'text-warning'">
+                                                    style="width: 78px;" step="0.01" min="0" max="10" required
+                                                    th:value="${student.cgpa}" title="CGPA" aria-label="CGPA">
+                                                <input type="number" name="activeBacklogs" class="form-control form-control-sm"
+                                                    style="width: 62px;" min="0" max="50" required
+                                                    th:value="${student.activeBacklogs}" title="Active backlogs"
+                                                    aria-label="Active backlogs">
+                                                <input type="number" name="batchYear" class="form-control form-control-sm"
+                                                    style="width: 82px;" min="2000" max="2100" placeholder="Batch"
+                                                    th:value="${student.batchYear}" title="Batch (pass-out year)"
+                                                    aria-label="Batch year">
                                                 <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
                                             </form>
                                         </td>

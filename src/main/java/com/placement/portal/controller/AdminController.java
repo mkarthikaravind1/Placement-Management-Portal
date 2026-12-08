@@ -1,17 +1,15 @@
 package com.placement.portal.controller;
 
-import com.placement.portal.entity.Admin;
 import com.placement.portal.entity.Application;
 import com.placement.portal.entity.Company;
 import com.placement.portal.entity.Job;
-import com.placement.portal.service.AdminService;
 import com.placement.portal.service.ApplicationService;
 import com.placement.portal.service.CompanyService;
 import com.placement.portal.service.JobService;
 import com.placement.portal.service.StudentService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import com.placement.portal.security.PortalUser;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -26,18 +24,15 @@ import java.util.Optional;
 @RequestMapping("/admin")
 public class AdminController {
 
-    private final AdminService adminService;
     private final StudentService studentService;
     private final CompanyService companyService;
     private final JobService jobService;
     private final ApplicationService applicationService;
 
-    public AdminController(AdminService adminService,
-            StudentService studentService,
+    public AdminController(StudentService studentService,
             CompanyService companyService,
             JobService jobService,
             ApplicationService applicationService) {
-        this.adminService = adminService;
         this.studentService = studentService;
         this.companyService = companyService;
         this.jobService = jobService;
@@ -48,58 +43,22 @@ public class AdminController {
     // the id comes from the URL and the company from the companyId dropdown.
     @InitBinder({ "company", "job" })
     public void initBinder(WebDataBinder binder) {
-        binder.setDisallowedFields("id", "company");
+        binder.setDisallowedFields("id", "company", "salary");
     }
 
-    // Helper: check if admin is logged in
-    private boolean isAdminLoggedIn(HttpSession session) {
-        return session.getAttribute("adminId") != null;
-    }
-
-    // --- Login ---
+    // Access to every /admin page (except the login page) is checked by Spring Security,
+    // and the login / logout POSTs are handled there too (security/SecurityConfig).
 
     @GetMapping("/login")
     public String loginPage() {
         return "admin/login";
     }
 
-    @PostMapping("/login")
-    public String login(@RequestParam String email,
-            @RequestParam String password,
-            HttpServletRequest request,
-            HttpSession session,
-            RedirectAttributes redirectAttributes) {
-        Optional<Admin> adminOpt = adminService.login(email.trim(), password);
-        if (adminOpt.isPresent()) {
-            // Issue a new session id after login (prevents session fixation)
-            request.changeSessionId();
-            session.setAttribute("adminId", adminOpt.get().getId());
-            session.setAttribute("adminName", adminOpt.get().getName());
-            return "redirect:/admin/dashboard";
-        }
-        redirectAttributes.addFlashAttribute("error", "Invalid email or password");
-        return "redirect:/admin/login";
-    }
-
-    // --- Logout ---
-
-    // Only remove the admin's own attributes, so a student logged in
-    // in the same browser is not logged out as well.
-    @GetMapping("/logout")
-    public String logout(HttpSession session) {
-        session.removeAttribute("adminId");
-        session.removeAttribute("adminName");
-        return "redirect:/";
-    }
-
     // --- Dashboard ---
 
     @GetMapping("/dashboard")
-    public String dashboard(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
-        model.addAttribute("adminName", session.getAttribute("adminName"));
+    public String dashboard(@AuthenticationPrincipal PortalUser admin, Model model) {
+        model.addAttribute("adminName", admin.getName());
         model.addAttribute("totalStudents", studentService.count());
         model.addAttribute("totalCompanies", companyService.count());
         model.addAttribute("totalJobs", jobService.count());
@@ -110,26 +69,21 @@ public class AdminController {
     // --- Students ---
 
     @GetMapping("/students")
-    public String students(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String students(Model model) {
         model.addAttribute("students", studentService.findAll());
         return "admin/students";
     }
 
-    // Only the admin can change a student's CGPA (students cannot edit it themselves)
-    @PostMapping("/students/{id}/cgpa")
-    public String updateStudentCgpa(@PathVariable Long id,
+    // Only the admin can change a student's academic details (CGPA, backlogs, batch year)
+    @PostMapping("/students/{id}/academics")
+    public String updateStudentAcademics(@PathVariable Long id,
             @RequestParam Double cgpa,
-            HttpSession session,
+            @RequestParam Integer activeBacklogs,
+            @RequestParam(required = false) Integer batchYear,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
-        String result = studentService.updateCgpa(id, cgpa);
+        String result = studentService.updateAcademics(id, cgpa, activeBacklogs, batchYear);
         if (result.equals("success")) {
-            redirectAttributes.addFlashAttribute("success", "CGPA updated successfully");
+            redirectAttributes.addFlashAttribute("success", "Academic details updated");
         } else {
             redirectAttributes.addFlashAttribute("error", result);
         }
@@ -139,31 +93,21 @@ public class AdminController {
     // --- Companies ---
 
     @GetMapping("/companies")
-    public String companies(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String companies(Model model) {
         model.addAttribute("companies", companyService.findAll());
         return "admin/companies";
     }
 
     @GetMapping("/companies/new")
-    public String newCompanyPage(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String newCompanyPage(Model model) {
         return companyForm(model, new Company(), "/admin/companies/save", "Add Company");
     }
 
     @PostMapping("/companies/save")
     public String saveCompany(@Valid @ModelAttribute("company") Company company,
             BindingResult result,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         if (result.hasErrors()) {
             model.addAttribute("error", ValidationMessages.join(result));
             return companyForm(model, company, "/admin/companies/save", "Add Company");
@@ -175,12 +119,8 @@ public class AdminController {
 
     @GetMapping("/companies/edit/{id}")
     public String editCompanyPage(@PathVariable Long id,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Optional<Company> companyOpt = companyService.findById(id);
         if (companyOpt.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "Company not found");
@@ -193,12 +133,8 @@ public class AdminController {
     public String updateCompany(@PathVariable Long id,
             @Valid @ModelAttribute("company") Company form,
             BindingResult result,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Optional<Company> companyOpt = companyService.findById(id);
         if (companyOpt.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "Company not found");
@@ -221,11 +157,7 @@ public class AdminController {
     // POST (not GET) so a link, prefetch or crawler can never delete data
     @PostMapping("/companies/delete/{id}")
     public String deleteCompany(@PathVariable Long id,
-            HttpSession session,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         if (companyService.deleteById(id)) {
             redirectAttributes.addFlashAttribute("success",
                     "Company deleted successfully, along with its jobs and applications");
@@ -245,19 +177,13 @@ public class AdminController {
     // --- Jobs ---
 
     @GetMapping("/jobs")
-    public String jobs(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String jobs(Model model) {
         model.addAttribute("jobs", jobService.findAll());
         return "admin/jobs";
     }
 
     @GetMapping("/jobs/new")
-    public String newJobPage(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String newJobPage(Model model) {
         return jobForm(model, new Job(), "/admin/jobs/save", "Add Job");
     }
 
@@ -265,12 +191,8 @@ public class AdminController {
     public String saveJob(@Valid @ModelAttribute("job") Job job,
             BindingResult result,
             @RequestParam(required = false) Long companyId,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Optional<Company> companyOpt = companyId == null ? Optional.empty()
                 : companyService.findById(companyId);
         companyOpt.ifPresent(job::setCompany);
@@ -287,12 +209,8 @@ public class AdminController {
 
     @GetMapping("/jobs/edit/{id}")
     public String editJobPage(@PathVariable Long id,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Optional<Job> jobOpt = jobService.findById(id);
         if (jobOpt.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "Job not found");
@@ -306,12 +224,8 @@ public class AdminController {
             @Valid @ModelAttribute("job") Job form,
             BindingResult result,
             @RequestParam(required = false) Long companyId,
-            HttpSession session,
             Model model,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Optional<Job> jobOpt = jobService.findById(id);
         if (jobOpt.isEmpty()) {
             redirectAttributes.addFlashAttribute("error", "Job not found");
@@ -331,7 +245,10 @@ public class AdminController {
         job.setJobTitle(form.getJobTitle());
         job.setDescription(form.getDescription());
         job.setLocation(form.getLocation());
-        job.setSalary(form.getSalary());
+        job.setPackageLpa(form.getPackageLpa());
+        job.setEligibleDepartments(form.getEligibleDepartments());
+        job.setMaxBacklogs(form.getMaxBacklogs());
+        job.setEligibleBatchYear(form.getEligibleBatchYear());
         job.setMinimumCgpa(form.getMinimumCgpa());
         job.setDeadline(form.getDeadline());
         job.setCompany(companyOpt.get());
@@ -343,11 +260,7 @@ public class AdminController {
     // POST (not GET) so a link, prefetch or crawler can never delete data
     @PostMapping("/jobs/delete/{id}")
     public String deleteJob(@PathVariable Long id,
-            HttpSession session,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         if (jobService.deleteById(id)) {
             redirectAttributes.addFlashAttribute("success",
                     "Job deleted successfully, along with its applications");
@@ -391,23 +304,19 @@ public class AdminController {
     // --- Applications ---
 
     @GetMapping("/applications")
-    public String applications(HttpSession session, Model model) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
+    public String applications(Model model) {
         model.addAttribute("applications", applicationService.findAll());
-        model.addAttribute("statuses", Application.Status.values());
         return "admin/applications";
     }
 
+    // Move an application to another pipeline stage (forward only, or Rejected)
     @PostMapping("/applications/update-status/{id}")
     public String updateApplicationStatus(@PathVariable Long id,
             @RequestParam String status,
-            HttpSession session,
+            @RequestParam(required = false) String note,
+            @RequestParam(required = false, defaultValue = "/admin/applications") String returnTo,
+            @AuthenticationPrincipal PortalUser admin,
             RedirectAttributes redirectAttributes) {
-        if (!isAdminLoggedIn(session)) {
-            return "redirect:/admin/login";
-        }
         Application.Status newStatus;
         try {
             newStatus = Application.Status.valueOf(status);
@@ -415,13 +324,14 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("error", "Invalid status: " + status);
             return "redirect:/admin/applications";
         }
-        String result = applicationService.updateStatus(id, newStatus);
+        String result = applicationService.changeStatus(id, newStatus, admin.getEmail(), note);
         if (result.equals("success")) {
             redirectAttributes.addFlashAttribute("success",
-                    "Application status updated successfully");
+                    "Application moved to " + newStatus.getLabel());
         } else {
             redirectAttributes.addFlashAttribute("error", result);
         }
-        return "redirect:/admin/applications";
+        // only ever redirect inside the admin area
+        return "redirect:" + (returnTo.startsWith("/admin/") ? returnTo : "/admin/applications");
     }
 }

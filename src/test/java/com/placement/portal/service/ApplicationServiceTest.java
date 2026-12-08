@@ -1,10 +1,12 @@
 package com.placement.portal.service;
 
 import com.placement.portal.entity.Application;
+import com.placement.portal.entity.ApplicationStatusHistory;
 import com.placement.portal.entity.Company;
 import com.placement.portal.entity.Job;
 import com.placement.portal.entity.Student;
 import com.placement.portal.repository.ApplicationRepository;
+import com.placement.portal.repository.ApplicationStatusHistoryRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +17,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -24,12 +28,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-// Unit tests for the three application business rules (no database needed)
+// Unit tests for applying and moving applications through the pipeline (no database needed)
 @ExtendWith(MockitoExtension.class)
 class ApplicationServiceTest {
 
     @Mock
     private ApplicationRepository applicationRepository;
+    @Mock
+    private ApplicationStatusHistoryRepository historyRepository;
+    @Mock
+    private EligibilityService eligibilityService;
 
     @InjectMocks
     private ApplicationService applicationService;
@@ -42,13 +50,14 @@ class ApplicationServiceTest {
         student = new Student("21CSE002", "Priya Sharma", "priya@student.com", "secret1",
                 "9876543211", "Computer Science Engineering", 8.0);
         Company company = new Company("Zoho", "hr@zoho.com", "Chennai", "Product company");
-        job = new Job("Software Developer", "Build products", "Chennai", "8 LPA",
+        job = new Job("Software Developer", "Build products", "Chennai", 8.0,
                 7.5, LocalDate.now().plusDays(10), company);
     }
 
     @Test
-    void eligibleStudentCanApply() {
+    void eligibleStudentCanApplyAndHistoryIsRecorded() {
         when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
+        when(eligibilityService.check(student, job)).thenReturn(List.of());
 
         assertEquals("success", applicationService.apply(student, job));
 
@@ -56,6 +65,10 @@ class ApplicationServiceTest {
         verify(applicationRepository).saveAndFlush(saved.capture());
         assertEquals(Application.Status.APPLIED, saved.getValue().getStatus());
         assertEquals(LocalDate.now(), saved.getValue().getApplicationDate());
+
+        ArgumentCaptor<ApplicationStatusHistory> history = ArgumentCaptor.forClass(ApplicationStatusHistory.class);
+        verify(historyRepository).save(history.capture());
+        assertEquals(Application.Status.APPLIED, history.getValue().getToStatus());
     }
 
     @Test
@@ -69,52 +82,76 @@ class ApplicationServiceTest {
     @Test
     void simultaneousDuplicateIsCaughtByUniqueConstraint() {
         when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
+        when(eligibilityService.check(student, job)).thenReturn(List.of());
         when(applicationRepository.saveAndFlush(any()))
                 .thenThrow(new DataIntegrityViolationException("uk_applications_student_job"));
 
         assertEquals("You have already applied for this job", applicationService.apply(student, job));
+        verify(historyRepository, never()).save(any());
     }
 
     @Test
-    void cgpaBelowMinimumIsRejected() {
-        student.setCgpa(7.0);
+    void ineligibleStudentGetsEveryReason() {
         when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
+        when(eligibilityService.check(student, job)).thenReturn(List.of("Reason A", "Reason B"));
 
-        assertTrue(applicationService.apply(student, job).startsWith("Your CGPA does not meet"));
+        assertEquals("You are not eligible: Reason A. Reason B", applicationService.apply(student, job));
         verify(applicationRepository, never()).saveAndFlush(any());
     }
 
     @Test
-    void cgpaExactlyAtMinimumIsAccepted() {
-        student.setCgpa(7.5);
-        when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
-
-        assertEquals("success", applicationService.apply(student, job));
-    }
-
-    @Test
-    void cannotApplyAfterDeadline() {
-        job.setDeadline(LocalDate.now().minusDays(1));
-        when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
-
-        assertEquals("The application deadline for this job has passed",
-                applicationService.apply(student, job));
-        verify(applicationRepository, never()).saveAndFlush(any());
-    }
-
-    @Test
-    void canApplyOnDeadlineDay() {
-        job.setDeadline(LocalDate.now());
-        when(applicationRepository.existsByStudentAndJob(student, job)).thenReturn(false);
-
-        assertEquals("success", applicationService.apply(student, job));
-    }
-
-    @Test
-    void updateStatusOfMissingApplication() {
+    void changeStatusOfMissingApplication() {
         when(applicationRepository.findById(99L)).thenReturn(Optional.empty());
 
         assertEquals("Application not found",
-                applicationService.updateStatus(99L, Application.Status.SELECTED));
+                applicationService.changeStatus(99L, Application.Status.SELECTED, "admin@x.com", null));
+    }
+
+    @Test
+    void changeStatusMovesForwardAndRecordsWhoDidIt() {
+        Application app = new Application(student, job, LocalDate.now(), Application.Status.APPLIED);
+        when(applicationRepository.findById(1L)).thenReturn(Optional.of(app));
+
+        assertEquals("success",
+                applicationService.changeStatus(1L, Application.Status.TECHNICAL, "admin@x.com", " cleared "));
+
+        assertEquals(Application.Status.TECHNICAL, app.getStatus());
+        ArgumentCaptor<ApplicationStatusHistory> history = ArgumentCaptor.forClass(ApplicationStatusHistory.class);
+        verify(historyRepository).save(history.capture());
+        assertEquals(Application.Status.APPLIED, history.getValue().getFromStatus());
+        assertEquals("admin@x.com", history.getValue().getChangedBy());
+        assertEquals("cleared", history.getValue().getNote());
+    }
+
+    @Test
+    void changeStatusCannotGoBackwards() {
+        Application app = new Application(student, job, LocalDate.now(), Application.Status.HR);
+        when(applicationRepository.findById(1L)).thenReturn(Optional.of(app));
+
+        assertTrue(applicationService.changeStatus(1L, Application.Status.APTITUDE, "admin@x.com", null)
+                .startsWith("Cannot move from"));
+        assertEquals(Application.Status.HR, app.getStatus());
+        verify(applicationRepository, never()).save(any());
+    }
+
+    @Test
+    void finalStatusIsLocked() {
+        Application app = new Application(student, job, LocalDate.now(), Application.Status.SELECTED);
+        when(applicationRepository.findById(1L)).thenReturn(Optional.of(app));
+
+        assertTrue(applicationService.changeStatus(1L, Application.Status.REJECTED, "admin@x.com", null)
+                .contains("can no longer change"));
+    }
+
+    @Test
+    void progressRemembersHowFarARejectedApplicationGot() {
+        Application app = new Application(student, job, LocalDate.now(), Application.Status.REJECTED);
+        app.setId(7L);
+        ApplicationStatusHistory h = new ApplicationStatusHistory(app, Application.Status.TECHNICAL,
+                Application.Status.REJECTED, "admin@x.com", null);
+
+        Map<Long, Integer> steps = applicationService.furthestSteps(List.of(app), Map.of(7L, List.of(h)));
+
+        assertEquals(Application.Status.TECHNICAL.getStep(), steps.get(7L));
     }
 }

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+    Small pieces shared by student and admin pages.
+      <span th:replace="~{fragments/common :: statusBadge(${app.status})}"></span>
+      <div th:replace="~{fragments/common :: progress(${app.status}, ${reached[app.id]})}"></div>
+-->
+
+<body>
+
+    <!-- Coloured badge for an application stage -->
+    <span th:fragment="statusBadge(status)" class="badge px-3 py-2" th:classappend="${status.cssClass}"
+        th:text="${status.name() == 'SELECTED'} ? '✅ ' + ${status.label} : ${status.label}">Applied</span>
+
+    <!-- Pipeline progress: one segment per forward stage, filled up to "reached"
+         (the furthest stage the application got to, computed in ApplicationService).
+         pipelineStages and totalSteps come from GlobalModelAttributes. -->
+    <div th:fragment="progress(status, reached)" class="pipeline-progress" role="img"
+        th:attr="aria-label=|Reached stage ${reached} of ${totalSteps}|">
+        <th:block th:each="stage : ${pipelineStages}">
+            <span class="pipeline-step" th:title="${stage.label}"
+                th:classappend="${stage.step <= reached} ? (${status.name() == 'REJECTED' or status.name() == 'WITHDRAWN'} ? 'done-stopped' : 'done') : ''"></span>
+        </th:block>
+    </div>
+
+</body>
+
+</html>

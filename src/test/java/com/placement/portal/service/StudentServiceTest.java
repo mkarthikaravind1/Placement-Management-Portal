@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -68,16 +69,6 @@ class StudentServiceTest {
     }
 
     @Test
-    void loginChecksTheHashedPassword() {
-        Student student = newStudent();
-        student.setPassword(passwordEncoder.encode("student123"));
-        when(studentRepository.findByEmail("rahul@student.com")).thenReturn(Optional.of(student));
-
-        assertTrue(studentService.login("rahul@student.com", "student123").isPresent());
-        assertTrue(studentService.login("rahul@student.com", "wrong").isEmpty());
-    }
-
-    @Test
     void profileUpdateNeverChangesCgpa() {
         Student student = newStudent();
         when(studentRepository.findById(1L)).thenReturn(Optional.of(student));
@@ -99,16 +90,18 @@ class StudentServiceTest {
     }
 
     @Test
-    void adminCgpaUpdateIsRangeChecked() {
-        assertEquals("CGPA must be between 0.0 and 10.0", studentService.updateCgpa(1L, 11.0));
-        assertEquals("CGPA must be between 0.0 and 10.0", studentService.updateCgpa(1L, -1.0));
-        verify(studentRepository, never()).updateCgpa(anyLong(), anyDouble());
+    void adminAcademicsUpdateIsRangeChecked() {
+        assertEquals("CGPA must be between 0.0 and 10.0", studentService.updateAcademics(1L, 11.0, 0, 2027));
+        assertEquals("CGPA must be between 0.0 and 10.0", studentService.updateAcademics(1L, -1.0, 0, 2027));
+        assertEquals("Active backlogs must be between 0 and 50", studentService.updateAcademics(1L, 8.0, -1, 2027));
+        assertEquals("Enter a valid batch year", studentService.updateAcademics(1L, 8.0, 0, 1990));
+        verify(studentRepository, never()).updateAcademics(anyLong(), anyDouble(), anyInt(), any());
     }
 
     @Test
-    void adminCgpaUpdateForMissingStudent() {
-        when(studentRepository.updateCgpa(5L, 9.0)).thenReturn(0);
+    void adminAcademicsUpdateForMissingStudent() {
+        when(studentRepository.updateAcademics(5L, 9.0, 0, 2027)).thenReturn(0);
 
-        assertEquals("Student not found", studentService.updateCgpa(5L, 9.0));
+        assertEquals("Student not found", studentService.updateAcademics(5L, 9.0, 0, 2027));
     }
 }
