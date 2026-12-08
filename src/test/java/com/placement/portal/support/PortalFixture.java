@@ -12,10 +12,15 @@ import com.placement.portal.repository.ApplicationRepository;
 import com.placement.portal.repository.CompanyRepository;
 import com.placement.portal.repository.InterviewRepository;
 import com.placement.portal.repository.JobRepository;
+import com.placement.portal.repository.LoginAttemptRepository;
 import com.placement.portal.repository.RecruiterRepository;
 import com.placement.portal.repository.StudentRepository;
 import org.springframework.context.ApplicationContext;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,6 +51,7 @@ public final class PortalFixture {
     public Interview ashaInterview;
 
     public static PortalFixture seed(ApplicationContext ctx) {
+        clearLoginAttempts(ctx);
         PortalFixture f = new PortalFixture();
         String hash = ctx.getBean(PasswordEncoder.class).encode(PASSWORD);
         CompanyRepository companies = ctx.getBean(CompanyRepository.class);
@@ -80,6 +86,14 @@ public final class PortalFixture {
                 Application.Status.TECHNICAL, LocalDateTime.now().plusDays(2).withNano(0), 45,
                 Interview.Mode.ONLINE, "https://meet.example/abc", null, ADMIN));
         return f;
+    }
+
+    // Failed logins are saved in their own transaction (so they count even though the login
+    // fails), which the test rollback does not undo: start every test with a clean slate.
+    public static void clearLoginAttempts(ApplicationContext ctx) {
+        new TransactionTemplate(ctx.getBean(PlatformTransactionManager.class),
+                new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRES_NEW))
+                .executeWithoutResult(status -> ctx.getBean(LoginAttemptRepository.class).deleteAllInBatch());
     }
 
     private static Student student(String roll, String name, String email, String hash, double cgpa) {

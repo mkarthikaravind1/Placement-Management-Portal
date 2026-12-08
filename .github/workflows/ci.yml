@@ -27,7 +27,8 @@ jobs:
           java-version: '26'
           cache: maven
 
-      # Tests use an in-memory H2 database (src/test/resources/application.properties),
+      # Tests use an in-memory H2 database (src/test/resources/application.properties), and the
+      # Flyway migration tests start MySQL themselves with Testcontainers (the runner has Docker),
       # so no MySQL service and no secrets are needed here.
       - name: Run tests
         run: mvn -B test

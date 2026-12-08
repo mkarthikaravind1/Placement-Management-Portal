@@ -14,7 +14,12 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.web.authentication.ExceptionMappingAuthenticationFailureHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import com.placement.portal.service.LoginAttemptService;
+
+import java.util.Map;
 
 // Spring Security setup.
 //  - Three independent logins (admin, recruiter, student), each with its own login page,
@@ -23,14 +28,18 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 //  - Passwords are checked with BCrypt (PasswordEncoder bean in config/PasswordConfig).
 //  - CSRF protection is on: Thymeleaf adds the hidden token to every th:action form.
 //  - Students get an optional "Remember me" cookie.
+//  - Login lockout: repeated wrong passwords lock that email for a while (LockoutAuthenticationProvider);
+//    the login page then shows "?locked" instead of "?error".
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     private final ApplicationEventPublisher eventPublisher;
+    private final LoginAttemptService loginAttempts;
 
-    public SecurityConfig(ApplicationEventPublisher eventPublisher) {
+    public SecurityConfig(ApplicationEventPublisher eventPublisher, LoginAttemptService loginAttempts) {
         this.eventPublisher = eventPublisher;
+        this.loginAttempts = loginAttempts;
     }
 
     // The default UserDetailsService (students). Declaring it as a bean also stops
@@ -46,7 +55,7 @@ public class SecurityConfig {
     public SecurityFilterChain adminChain(HttpSecurity http, PortalUserDetailsServices services,
             PasswordEncoder encoder) throws Exception {
         http.securityMatcher("/admin/**")
-                .authenticationManager(manager(services.admins(), encoder))
+                .authenticationManager(manager(services.admins(), encoder, "ADMIN"))
                 .securityContext(c -> c.securityContextRepository(contextRepository("ADMIN")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/admin/login").permitAll()
@@ -56,7 +65,7 @@ public class SecurityConfig {
                         .loginProcessingUrl("/admin/login")
                         .usernameParameter("email")
                         .defaultSuccessUrl("/admin/dashboard", true)
-                        .failureUrl("/admin/login?error")
+                        .failureHandler(failureHandler("/admin/login"))
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/admin/logout")
@@ -71,7 +80,7 @@ public class SecurityConfig {
     public SecurityFilterChain recruiterChain(HttpSecurity http, PortalUserDetailsServices services,
             PasswordEncoder encoder) throws Exception {
         http.securityMatcher("/recruiter/**")
-                .authenticationManager(manager(services.recruiters(), encoder))
+                .authenticationManager(manager(services.recruiters(), encoder, "RECRUITER"))
                 .securityContext(c -> c.securityContextRepository(contextRepository("RECRUITER")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/recruiter/login", "/recruiter/forgot-password",
@@ -82,7 +91,7 @@ public class SecurityConfig {
                         .loginProcessingUrl("/recruiter/login")
                         .usernameParameter("email")
                         .defaultSuccessUrl("/recruiter/dashboard", true)
-                        .failureUrl("/recruiter/login?error")
+                        .failureHandler(failureHandler("/recruiter/login"))
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/recruiter/logout")
@@ -99,7 +108,7 @@ public class SecurityConfig {
             @Value("${portal.remember-me.key:change-this-remember-me-key}") String rememberMeKey)
             throws Exception {
         UserDetailsService students = services.students();
-        http.authenticationManager(manager(students, encoder))
+        http.authenticationManager(manager(students, encoder, "STUDENT"))
                 .securityContext(c -> c.securityContextRepository(contextRepository("STUDENT")))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/student/login", "/student/register",
@@ -111,7 +120,7 @@ public class SecurityConfig {
                         .loginProcessingUrl("/student/login")
                         .usernameParameter("email")
                         .defaultSuccessUrl("/student/dashboard", true)
-                        .failureUrl("/student/login?error")
+                        .failureHandler(failureHandler("/student/login"))
                         .permitAll())
                 .rememberMe(remember -> remember
                         .key(rememberMeKey)
@@ -126,13 +135,21 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private AuthenticationManager manager(UserDetailsService users, PasswordEncoder encoder) {
+    private AuthenticationManager manager(UserDetailsService users, PasswordEncoder encoder, String area) {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider(users);
         provider.setPasswordEncoder(encoder);
-        ProviderManager manager = new ProviderManager(provider);
+        ProviderManager manager = new ProviderManager(new LockoutAuthenticationProvider(provider, area, loginAttempts));
         // publish success / failure events so LoginAuditListener can write them to the audit log
         manager.setAuthenticationEventPublisher(new DefaultAuthenticationEventPublisher(eventPublisher));
         return manager;
+    }
+
+    // Wrong password -> loginPage?error, locked email -> loginPage?locked
+    private static ExceptionMappingAuthenticationFailureHandler failureHandler(String loginPage) {
+        ExceptionMappingAuthenticationFailureHandler handler = new ExceptionMappingAuthenticationFailureHandler();
+        handler.setDefaultFailureUrl(loginPage + "?error");
+        handler.setExceptionMappings(Map.of(LockedException.class.getName(), loginPage + "?locked"));
+        return handler;
     }
 
     private static HttpSessionSecurityContextRepository contextRepository(String role) {

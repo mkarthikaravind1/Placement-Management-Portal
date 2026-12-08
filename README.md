@@ -114,8 +114,9 @@ from a central admin dashboard.
 | Resumes    | Apache PDFBox (reads text from PDFs) |
 | REST API   | Spring MVC + DTO records, springdoc-openapi 3.1 (OpenAPI 3, Swagger UI) |
 | Build Tool | Maven                             |
-| Testing    | JUnit 5, Mockito, MockMvc, Spring Security Test, H2 (in-memory) |
-| DevOps     | Docker (multi-stage build), Docker Compose, GitHub Actions |
+| Database migrations | Flyway                   |
+| Testing    | JUnit 5, Mockito, MockMvc, Spring Security Test, H2 (in-memory), Testcontainers (MySQL) |
+| DevOps     | Docker (multi-stage build, health check), Docker Compose, GitHub Actions, Spring Boot Actuator |
 
 ---
 
@@ -191,8 +192,8 @@ Expected output: `openjdk 26 ...`
    SHOW DATABASES;
 ```
 
-The tables will be created automatically by Hibernate when the application starts
-for the first time.
+The tables are created by **Flyway** migrations when the application starts
+(see [Database Migrations](#database-migrations-flyway)).
 
 ---
 
@@ -232,21 +233,78 @@ Stop Mailpit with `docker compose down`.
 
 ---
 
-## Sample Data
+## Database Migrations (Flyway)
 
-The example configuration already contains:
+The database tables are created and changed only by **Flyway** migrations, plain SQL files that
+run once each, in order, and are recorded in the `flyway_schema_history` table:
+
+| File | What it does |
+| ---- | ------------ |
+| `db/migration/V1__original_schema.sql` | The original 5 tables (admins, students, companies, jobs, applications) |
+| `db/migration/V2__placement_features.sql` | Everything Phases 1–4 added: eligibility rules, pipeline stages and history, policy, resumes, recruiters, password reset codes, interviews, notifications, audit log |
+| `db/migration/V3__login_attempts.sql` | The login lockout table |
+| `db/sample-data/R__sample_data.sql` | Sample admin, students, companies, jobs and recruiter (repeatable: re-runs when the file changes; inserts never duplicate) |
+
+Hibernate no longer changes tables (`spring.jpa.hibernate.ddl-auto=validate`): at startup it only
+checks that the entities match them, and refuses to start if they don't.
+
+**Existing databases from before Flyway** are taken over automatically
+(`spring.flyway.baseline-on-migrate=true`, `baseline-version=0`): V1 and V2 only add what is
+missing, keep all data, convert the old status column and fill in the numeric package from
+the salary text. This was tested on a copy of an original install and on a database that
+Hibernate had already updated (`MySqlMigrationTest`).
+
+**Changing the schema from now on:** add a new file such as
+`V4__add_company_website.sql`, never edit a migration that has already run.
+
+**Sample data** is loaded because `spring.flyway.locations` includes `classpath:db/sample-data`.
+On a real server, leave that location out and create the first admin with
+`portal.first-admin.email` / `portal.first-admin.password` (only used while no admin exists).
+Sample passwords are written in plain text in the sample-data file and are replaced with BCrypt
+hashes automatically when the application starts.
+
+### Upgrading your local `application.properties`
+
+`application.properties` is not in git, so update yours by hand (compare with
+`application.properties.example`):
+
+1. Change `spring.jpa.hibernate.ddl-auto=update` to `spring.jpa.hibernate.ddl-auto=validate`
+2. Delete `spring.sql.init.mode=always` and `spring.jpa.defer-datasource-initialization=true`
+3. Add:
 
 ```properties
-spring.sql.init.mode=always
-spring.jpa.defer-datasource-initialization=true
+spring.flyway.locations=classpath:db/migration,classpath:db/sample-data
+spring.flyway.baseline-on-migrate=true
+spring.flyway.baseline-version=0
+management.endpoints.web.exposure.include=health
+management.endpoint.health.probes.enabled=true
+management.health.mail.enabled=false
 ```
 
-so `schema.sql` and `data.sql` run on every startup. `schema.sql` holds small
-migrations Hibernate cannot do by itself (for example widening the status column for the
-new interview stages and filling in the numeric package from the old salary text), and
-`data.sql` loads the sample admin, students, companies and jobs. The inserts use `WHERE NOT EXISTS`, so data is never
-duplicated. Sample passwords are written in plain text in `data.sql` and are
-replaced with BCrypt hashes automatically when the application starts.
+## Health Checks
+
+Spring Boot Actuator exposes **only** health information (no details):
+
+| URL | Meaning |
+| --- | ------- |
+| http://localhost:8080/actuator/health | Overall status (`UP` / `DOWN`), including the database |
+| http://localhost:8080/actuator/health/liveness | The app is running |
+| http://localhost:8080/actuator/health/readiness | The app is ready for traffic |
+
+The Docker image's `HEALTHCHECK` uses the readiness URL, so `docker compose ps` shows
+`healthy`. Hosting platforms can use the same URLs. The mail server is not part of the
+health status, so a stopped Mailpit never marks the portal as down.
+
+## Login Lockout
+
+Five wrong passwords for the same email within 15 minutes lock that email for 15 minutes, on
+the login page **and** the API of that role (they share the count). The login page then says
+the account is temporarily locked, and the API answers `429 Too Many Requests` with
+`Retry-After`. Unknown emails are counted the same way, so the lockout does not reveal which
+accounts exist. A successful login clears the count, locks survive a restart (they are in the
+`login_attempts` table), and every lock appears in the audit log as a failed login marked
+`Locked`. The numbers are set with `portal.login.max-failures`, `portal.login.window-minutes`
+and `portal.login.lock-minutes`.
 
 ---
 
@@ -309,7 +367,13 @@ docker compose up -d --build
 | `mailpit` | test inbox on ports 1025 / 8025 | none |
 
 All settings come from environment variables (`MYSQL_*`, `REMEMBER_ME_KEY`, and optional
-`APP_PORT`, `PORTAL_BASE_URL`, `TZ`); see `.env.example`. Useful commands:
+`APP_PORT`, `PORTAL_BASE_URL`, `TZ`); see `.env.example`. Flyway creates the tables on the first
+start, and the container reports `healthy` once the portal is ready.
+
+For a real server, put `SAMPLE_DATA_LOCATION=` (empty) in `.env` to leave out the sample data,
+and `PORTAL_FIRST_ADMIN_EMAIL` / `PORTAL_FIRST_ADMIN_PASSWORD` to create the first admin account.
+
+Useful commands:
 
 ```powershell
 docker compose logs -f app
@@ -385,6 +449,7 @@ All sample students use the password: `student123`
 | Mailpit inbox        | http://localhost:8025                      |
 | Swagger UI (API)     | http://localhost:8080/swagger-ui.html      |
 | OpenAPI JSON         | http://localhost:8080/v3/api-docs/portal-api |
+| Health check         | http://localhost:8080/actuator/health      |
 
 ---
 
@@ -460,6 +525,7 @@ src/
 │   ├── java/com/placement/portal/
 │   │   ├── PlacementManagementSystemApplication.java
 │   │   ├── config/
+│   │   │   ├── FirstAdminRunner.java          (creates the first admin when there is none)
 │   │   │   ├── PasswordConfig.java            (BCrypt password encoder)
 │   │   │   ├── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
 │   │   │   └── AsyncSchedulingConfig.java     (background emails, daily reminder job)
@@ -475,6 +541,7 @@ src/
 │   │   ├── security/
 │   │   │   ├── SecurityConfig.java            (separate admin, recruiter and student login chains)
 │   │   │   ├── ApiSecurityConfig.java         (stateless HTTP Basic chains for /api/**)
+│   │   │   ├── LockoutAuthenticationProvider.java (login lockout for every login)
 │   │   │   ├── PortalUser.java                (the logged-in user)
 │   │   │   └── PortalUserDetailsServices.java (loads students and admins by email)
 │   │   ├── controller/
@@ -532,8 +599,8 @@ src/
 │   └── resources/
 │       ├── application.properties.example     (copy to application.properties)
 │       ├── application-docker.properties      (settings for the Docker image; no secrets)
-│       ├── schema.sql
-│       ├── data.sql
+│       ├── db/migration/                      (Flyway: V1, V2, V3 ...)
+│       ├── db/sample-data/R__sample_data.sql  (optional sample data)
 │       ├── static/css/styles.css
 │       └── templates/
 │           ├── index.html
@@ -574,6 +641,8 @@ src/
         ├── api/ApiIntegrationTest.java        (REST API + its security, MockMvc)
         ├── web/WebSecurityTest.java           (logins, role and company isolation, CSRF)
         ├── repository/RepositoryTest.java     (custom JPA queries, @DataJpaTest)
+        ├── migration/MySqlMigrationTest.java  (Flyway on real MySQL via Testcontainers)
+        ├── web/LoginLockoutTest.java          (lockout on login pages and API)
         ├── support/PortalFixture.java         (test data)
         ├── controller/PagedTest.java
         ├── entity/                            (ApplicationStatusTest, JobTest)
@@ -593,8 +662,10 @@ docker-compose.yml          (app + MySQL + Mailpit)
 mvn test
 ```
 
-No MySQL is needed: `src/test/resources/application.properties` replaces the main
-configuration during tests and uses an in-memory H2 database (MySQL mode).
+No MySQL server is needed: `src/test/resources/application.properties` replaces the main
+configuration during tests and uses an in-memory H2 database (MySQL mode). The migration tests
+start a real MySQL 8.4 in Docker with **Testcontainers**; they are skipped when Docker is not
+running.
 
 - **Unit tests** (Mockito) cover the business rules: duplicate applications, every eligibility
   rule (CGPA, deadline day, department, batch, backlogs, the one-offer policy), forward-only
@@ -609,12 +680,18 @@ configuration during tests and uses an in-memory H2 database (MySQL mode).
   status-change errors (404 / 409 / 400), recruiter company isolation and the OpenAPI document.
 - **Repository tests** (`@DataJpaTest`): the custom queries and the one-application-per-job
   unique constraint.
+- **Migration tests** (Testcontainers MySQL): a new database gets V1–V3 and the sample data and
+  matches the entities; an original pre-Flyway database is upgraded keeping its data; a
+  Hibernate-created database is taken over; the health endpoints are up.
+- **Login lockout tests**: the rule itself (with a test clock), and the login pages and API
+  locking after 5 wrong passwords, also for unknown emails.
 
 ## Continuous Integration
 
 `.github/workflows/ci.yml` runs on every push to `main` and every pull request:
 
-1. **Build and test**: Temurin JDK 26, `mvn -B test` (test reports are uploaded if it fails)
+1. **Build and test**: Temurin JDK 26, `mvn -B test`, including the Testcontainers MySQL tests
+   (GitHub's runners have Docker). Test reports are uploaded if it fails.
 2. **Docker image builds**: builds the `Dockerfile` with Buildx (not pushed anywhere)
 
 ---
@@ -627,19 +704,21 @@ configuration during tests and uses an in-memory H2 database (MySQL mode).
 - Verify the database `placement_management` exists
 - Check the password in `application.properties`
 
-### Tables not created
+### Tables not created / "Schema-validation: missing table"
 
-- Confirm `spring.jpa.hibernate.ddl-auto=update` is set
-- Check the console for Hibernate errors
+- Flyway creates the tables: check the console for `Flyway` lines and SQL errors
+- Confirm the `spring.flyway.*` lines and `spring.jpa.hibernate.ddl-auto=validate` are in
+  `application.properties` (see [Upgrading your local application.properties](#upgrading-your-local-applicationproperties))
+- `SELECT * FROM flyway_schema_history;` shows which migrations have run
 
 ### Sample data not loading
 
-- Confirm both lines are in `application.properties` (they are in the example file):
+- Confirm `spring.flyway.locations` includes `classpath:db/sample-data`
 
-```properties
-  spring.sql.init.mode=always
-  spring.jpa.defer-datasource-initialization=true
-```
+### "Too many failed sign-in attempts"
+
+- The account is locked for 15 minutes after 5 wrong passwords. Wait, or remove the lock:
+  `DELETE FROM login_attempts WHERE email = 'someone@example.com';`
 
 ### Port 8080 already in use
 
@@ -671,7 +750,11 @@ configuration during tests and uses an in-memory H2 database (MySQL mode).
   that run before the web chains; with no cookies involved, CSRF does not apply to them
 - Every form carries a CSRF token (added automatically by Thymeleaf); logout is a POST
 - Passwords are hashed with BCrypt; any plain-text password
-  (e.g. the sample rows from `data.sql`) is hashed automatically on startup by `PasswordMigrationRunner`
+  (e.g. the sample rows from `R__sample_data.sql`) is hashed automatically on startup by `PasswordMigrationRunner`
+- The schema is versioned with Flyway (V1, V2, ... in `db/migration`); Hibernate only validates it.
+  Existing databases are baselined and upgraded without losing data
+- Login lockout: a wrapper around the password check (`LockoutAuthenticationProvider`) counts
+  failures per email and login area in the database, for the web logins and the API alike
 - No Lombok — all getters, setters, and constructors are written explicitly
 - Eligibility rules live in `EligibilityService.java` and return every reason a student is
   not eligible, so the same check drives the job list, the job page and the apply button

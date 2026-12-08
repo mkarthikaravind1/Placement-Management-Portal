@@ -1,6 +1,9 @@
 -- =====================================================
--- Placement Management System - Sample Data
--- Run AFTER the schema is created and tables exist
+-- Placement Management System - Sample Data (Flyway repeatable migration)
+-- Only loaded when spring.flyway.locations includes classpath:db/sample-data
+-- (local development and Docker do; a real deployment can leave it out).
+-- Runs after the versioned migrations, and again whenever this file changes:
+-- every insert is "WHERE NOT EXISTS", so nothing is ever duplicated.
 -- Passwords below are plain text only here: PasswordMigrationRunner
 -- replaces them with BCrypt hashes when the application starts.
 -- =====================================================

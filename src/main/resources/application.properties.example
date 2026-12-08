@@ -8,18 +8,38 @@ spring.datasource.password=YOUR_PASSWORD
 
 # JPA / Hibernate
 # (no hibernate.dialect needed - Hibernate detects MySQL automatically)
-spring.jpa.hibernate.ddl-auto=update
+# Tables are created and changed only by Flyway migrations (src/main/resources/db/migration).
+# Hibernate just checks at startup that the entities match the tables.
+spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=false
 # Database access stays inside the service layer, not during page rendering
 spring.jpa.open-in-view=false
 
-# Run schema.sql and data.sql (sample data) on every startup, after Hibernate creates the tables
-spring.sql.init.mode=always
-spring.jpa.defer-datasource-initialization=true
+# Flyway. An existing database from before Flyway is "baselined" at version 0, so V1 and V2
+# then bring it up to date (they only add what is missing). db/sample-data holds the sample
+# admin, students, companies and jobs: leave that location out on a real server.
+spring.flyway.locations=classpath:db/migration,classpath:db/sample-data
+spring.flyway.baseline-on-migrate=true
+spring.flyway.baseline-version=0
 
 # Security
 # Secret used to sign the student "Remember me" cookie - change it to any long random text
 portal.remember-me.key=change-this-remember-me-key
+# Login lockout: this many wrong passwords within the window locks that email for lock-minutes
+portal.login.max-failures=5
+portal.login.window-minutes=15
+portal.login.lock-minutes=15
+# First admin account: created at startup only while the admins table is empty
+# (for a server without the sample data). Remove these again once you have logged in.
+#portal.first-admin.email=placement-officer@your-college.edu
+#portal.first-admin.password=at-least-8-characters
+
+# Health checks: /actuator/health, /actuator/health/liveness and /actuator/health/readiness
+# (only "health" is exposed; details stay hidden). Mail is left out, so a stopped mail server
+# does not mark the portal as down.
+management.endpoints.web.exposure.include=health
+management.endpoint.health.probes.enabled=true
+management.health.mail.enabled=false
 
 # Email (Mailpit while developing: "docker compose up -d mailpit", inbox at http://localhost:8025)
 spring.mail.host=localhost

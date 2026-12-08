@@ -52,6 +52,7 @@ services:
       - "${APP_PORT:-8080}:8080"
     volumes:
       - uploads:/app/uploads
+    # Health: the image's HEALTHCHECK calls /actuator/health/readiness ("docker compose ps" shows it)
     depends_on:
       mysql:
         condition: service_healthy

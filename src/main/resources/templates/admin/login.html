@@ -24,6 +24,10 @@
             <!-- Flash Messages -->
             <div th:if="${error}" class="alert alert-danger py-2" role="alert" th:text="${error}"></div>
             <!-- Set by Spring Security when the email or password is wrong -->
+            <div th:if="${param.locked}" class="alert alert-warning py-2" role="alert">
+                Too many failed sign-in attempts. For your security this account is locked for a few
+                minutes; please try again later.
+            </div>
             <div th:if="${param.error}" class="alert alert-danger py-2" role="alert">Invalid email or password</div>
 
             <!-- Login Form -->
