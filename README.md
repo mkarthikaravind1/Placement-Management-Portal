@@ -136,35 +136,37 @@ for the first time.
 
 ---
 
-## Configure the Database Password
+## Configure the Database
 
-Open the file: src/main/resources/application.properties
-Find this line:
+`application.properties` holds your MySQL password, so it is **not** in git.
+Create it from the example file:
+
+```powershell
+Copy-Item src/main/resources/application.properties.example src/main/resources/application.properties
+```
+
+Then open `src/main/resources/application.properties` and replace `YOUR_PASSWORD`
+with your actual MySQL root password:
 
 ```properties
 spring.datasource.password=YOUR_PASSWORD
 ```
 
-Replace `YOUR_PASSWORD` with your actual MySQL root password. For example:
-
-```properties
-spring.datasource.password=root
-```
-
 ---
 
-## Load Sample Data
+## Sample Data
 
-To automatically load sample admin, students, companies, and jobs on startup,
-add these two lines to `application.properties`:
+The example configuration already contains:
 
 ```properties
 spring.sql.init.mode=always
 spring.jpa.defer-datasource-initialization=true
 ```
 
-This will execute `src/main/resources/data.sql` on every startup.
-The inserts use `WHERE NOT EXISTS` so data is never duplicated.
+so `schema.sql` and `data.sql` run on every startup and load the sample admin,
+students, companies and jobs. The inserts use `WHERE NOT EXISTS`, so data is never
+duplicated. Sample passwords are written in plain text in `data.sql` and are
+replaced with BCrypt hashes automatically when the application starts.
 
 ---
 
@@ -211,13 +213,13 @@ java -jar target/portal-1.0.0.jar
 
 All sample students use the password: `student123`
 
-| Name         | Email              | Roll Number | CGPA |
-| ------------ | ------------------ | ----------- | ---- |
-| Arjun Kumar  | arjun@student.com  | 21CSE001    | 8.7  |
-| Priya Sharma | priya@student.com  | 21CSE002    | 9.1  |
-| Rahul Verma  | rahul@student.com  | 21IT001     | 7.5  |
-| Sneha Patel  | sneha@student.com  | 21ECE001    | 6.8  |
-| Vikram Singh | vikram@student.com | 21CSE003    | 8.2  |
+| Name              | Email                       | Roll Number | CGPA |
+| ----------------- | --------------------------- | ----------- | ---- |
+| Karthik Aravind M | karthikaravindm@student.com | 24BCS124    | 8.7  |
+| Priya Sharma      | priya@student.com           | 21CSE002    | 9.1  |
+| Rahul Verma       | rahul@student.com           | 21IT001     | 7.5  |
+| Sneha Patel       | sneha@student.com           | 21ECE001    | 6.8  |
+| Vikram Singh      | vikram@student.com          | 21CSE003    | 8.2  |
 
 ---
 
@@ -245,61 +247,83 @@ All sample students use the password: `student123`
 
 ```text
 src/
-└── main/
-├── java/com/placement/portal/
-│ ├── PlacementManagementSystemApplication.java
-│ ├── controller/
-│ │ ├── HomeController.java
-│ │ ├── StudentController.java
-│ │ ├── AdminController.java
-│ │ ├── JobController.java
-│ │ └── ApplicationController.java
-│ ├── entity/
-│ │ ├── Student.java
-│ │ ├── Admin.java
-│ │ ├── Company.java
-│ │ ├── Job.java
-│ │ └── Application.java
-│ ├── repository/
-│ │ ├── StudentRepository.java
-│ │ ├── AdminRepository.java
-│ │ ├── CompanyRepository.java
-│ │ ├── JobRepository.java
-│ │ └── ApplicationRepository.java
-│ └── service/
-│ ├── StudentService.java
-│ ├── AdminService.java
-│ ├── CompanyService.java
-│ ├── JobService.java
-│ └── ApplicationService.java
-└── resources/
-├── application.properties
-├── schema.sql
-├── data.sql
-├── static/
-│ └── css/
-│ └── styles.css
-└── templates/
-├── index.html
-├── student/
-│ ├── login.html
-│ ├── register.html
-│ ├── dashboard.html
-│ ├── profile.html
-│ ├── edit-profile.html
-│ ├── jobs.html
-│ ├── job-details.html
-│ └── applications.html
-└── admin/
-├── login.html
-├── dashboard.html
-├── students.html
-├── companies.html
-├── company-form.html
-├── jobs.html
-├── job-form.html
-└── applications.html
+├── main/
+│   ├── java/com/placement/portal/
+│   │   ├── PlacementManagementSystemApplication.java
+│   │   ├── config/
+│   │   │   ├── PasswordConfig.java            (BCrypt password encoder)
+│   │   │   └── PasswordMigrationRunner.java   (hashes plain-text passwords on startup)
+│   │   ├── controller/
+│   │   │   ├── HomeController.java
+│   │   │   ├── StudentController.java
+│   │   │   ├── AdminController.java
+│   │   │   ├── JobController.java
+│   │   │   ├── ApplicationController.java
+│   │   │   ├── GlobalExceptionHandler.java    (friendly errors instead of Whitelabel pages)
+│   │   │   └── ValidationMessages.java
+│   │   ├── entity/
+│   │   │   ├── Student.java
+│   │   │   ├── Admin.java
+│   │   │   ├── Company.java
+│   │   │   ├── Job.java
+│   │   │   └── Application.java
+│   │   ├── repository/
+│   │   │   ├── StudentRepository.java
+│   │   │   ├── AdminRepository.java
+│   │   │   ├── CompanyRepository.java
+│   │   │   ├── JobRepository.java
+│   │   │   └── ApplicationRepository.java
+│   │   └── service/
+│   │       ├── StudentService.java
+│   │       ├── AdminService.java
+│   │       ├── CompanyService.java
+│   │       ├── JobService.java
+│   │       └── ApplicationService.java
+│   └── resources/
+│       ├── application.properties.example     (copy to application.properties)
+│       ├── schema.sql
+│       ├── data.sql
+│       ├── static/css/styles.css
+│       └── templates/
+│           ├── index.html
+│           ├── error.html                     (404 / 500 page)
+│           ├── fragments/
+│           │   ├── student.html               (shared student navbar + footer)
+│           │   └── admin.html                 (shared admin sidebar + mobile navbar)
+│           ├── student/
+│           │   ├── login.html
+│           │   ├── register.html
+│           │   ├── dashboard.html
+│           │   ├── profile.html
+│           │   ├── edit-profile.html
+│           │   ├── jobs.html
+│           │   ├── job-details.html
+│           │   └── applications.html
+│           └── admin/
+│               ├── login.html
+│               ├── dashboard.html
+│               ├── students.html
+│               ├── companies.html
+│               ├── company-form.html
+│               ├── jobs.html
+│               ├── job-form.html
+│               └── applications.html
+└── test/java/com/placement/portal/service/
+    ├── ApplicationServiceTest.java
+    └── StudentServiceTest.java
 ```
+
+---
+
+## Running the Tests
+
+```powershell
+mvn test
+```
+
+The unit tests use Mockito, so they need no database. They cover the business rules:
+duplicate applications, the CGPA requirement, the deadline (including the deadline day
+itself), BCrypt password hashing, and that a student cannot change their own CGPA.
 
 ---
 
@@ -318,7 +342,7 @@ src/
 
 ### Sample data not loading
 
-- Confirm both lines are in `application.properties`:
+- Confirm both lines are in `application.properties` (they are in the example file):
 
 ```properties
   spring.sql.init.mode=always
@@ -354,5 +378,6 @@ src/
 - No Lombok — all getters, setters, and constructors are written explicitly
 - Business rules (CGPA check, deadline check, duplicate application check)
   are enforced in `ApplicationService.java`
+- The navbar, sidebar and footer are shared Thymeleaf fragments (`templates/fragments/`)
 - The same Thymeleaf form template is reused for both Add and Edit
   (company-form.html and job-form.html) using dynamic `formAction` and `pageTitle`

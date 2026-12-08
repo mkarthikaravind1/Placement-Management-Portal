@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+    Shared student layout pieces. Use them like:
+      <nav th:replace="~{fragments/student :: navbar('jobs')}"></nav>
+      <footer th:replace="~{fragments/student :: footer}"></footer>
+    "active" is one of: dashboard, jobs, applications, profile
+    Pages should use <body class="d-flex flex-column min-vh-100"> so the footer
+    stays at the bottom of short pages.
+-->
+
+<body>
+
+    <nav th:fragment="navbar(active)" class="navbar navbar-expand-lg navbar-dark bg-dark">
+        <div class="container">
+            <a class="navbar-brand" th:href="@{/student/dashboard}">
+                🎓 Placement Portal
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto align-items-lg-center">
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'dashboard'} ? 'active'"
+                            th:href="@{/student/dashboard}">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'jobs'} ? 'active'"
+                            th:href="@{/student/jobs}">Browse Jobs</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'applications'} ? 'active'"
+                            th:href="@{/student/applications}">My Applications</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" th:classappend="${active == 'profile'} ? 'active'"
+                            th:href="@{/student/profile}">Profile</a>
+                    </li>
+                    <li class="nav-item ms-lg-2">
+                        <a class="btn btn-outline-light btn-sm" th:href="@{/student/logout}">Logout</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <footer th:fragment="footer" class="bg-dark text-white py-3 mt-auto">
+        <div class="container text-center">
+            <p class="mb-0 text-white-50 small">🎓 Placement Management System</p>
+        </div>
+    </footer>
+
+</body>
+
+</html>

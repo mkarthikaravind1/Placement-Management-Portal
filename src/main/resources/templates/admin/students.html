@@ -13,70 +13,14 @@
 
     <div class="d-flex">
 
-        <!-- Sidebar -->
-        <div class="admin-sidebar d-none d-lg-flex flex-column" style="width: 240px; min-width: 240px;">
-            <a class="sidebar-brand" th:href="@{/admin/dashboard}">
-                🎓 Placement Admin
-            </a>
-            <nav class="nav flex-column mt-2">
-                <a class="nav-link" th:href="@{/admin/dashboard}">
-                    📊 Dashboard
-                </a>
-                <a class="nav-link active" th:href="@{/admin/students}">
-                    👥 Students
-                </a>
-                <a class="nav-link" th:href="@{/admin/companies}">
-                    🏢 Companies
-                </a>
-                <a class="nav-link" th:href="@{/admin/jobs}">
-                    💼 Jobs
-                </a>
-                <a class="nav-link" th:href="@{/admin/applications}">
-                    📋 Applications
-                </a>
-                <hr style="border-color: rgba(255,255,255,0.1); margin: 0.5rem 1rem;">
-                <a class="nav-link text-danger" th:href="@{/admin/logout}">
-                    🚪 Logout
-                </a>
-            </nav>
-        </div>
+        <!-- Sidebar (shared: fragments/admin.html) -->
+        <div th:replace="~{fragments/admin :: sidebar('students')}"></div>
 
         <!-- Main Content -->
         <div class="flex-grow-1">
 
-            <!-- Mobile Navbar -->
-            <nav class="navbar navbar-expand-lg navbar-dark bg-dark d-lg-none">
-                <div class="container-fluid">
-                    <a class="navbar-brand" th:href="@{/admin/dashboard}">
-                        🎓 Placement Admin
-                    </a>
-                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mobileNav">
-                        <span class="navbar-toggler-icon"></span>
-                    </button>
-                    <div class="collapse navbar-collapse" id="mobileNav">
-                        <ul class="navbar-nav ms-auto">
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="@{/admin/dashboard}">Dashboard</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link active" th:href="@{/admin/students}">Students</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="@{/admin/companies}">Companies</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="@{/admin/jobs}">Jobs</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link" th:href="@{/admin/applications}">Applications</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="nav-link text-danger" th:href="@{/admin/logout}">Logout</a>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            </nav>
+            <!-- Mobile Navbar (shared: fragments/admin.html) -->
+            <nav th:replace="~{fragments/admin :: mobileNav('students')}"></nav>
 
             <!-- Page Header -->
             <div class="page-header">

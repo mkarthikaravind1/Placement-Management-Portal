@@ -3,9 +3,8 @@
 -- Database: placement_management
 -- =====================================================
 
--- Create database if it does not exist
-CREATE DATABASE IF NOT EXISTS placement_management;
-USE placement_management;
+-- The database itself is the one named in spring.datasource.url
+-- (no USE statement here, so a different database name in the URL still works).
 
 -- =====================================================
 -- Table: admins

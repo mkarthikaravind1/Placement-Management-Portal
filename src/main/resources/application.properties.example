@@ -1,0 +1,24 @@
+spring.application.name=placement-management-system
+
+# Database
+# createDatabaseIfNotExist=true creates the database on first run if it is missing
+spring.datasource.url=jdbc:mysql://localhost:3306/placement_management?createDatabaseIfNotExist=true
+spring.datasource.username=root
+spring.datasource.password=YOUR_PASSWORD
+
+# JPA / Hibernate
+# (no hibernate.dialect needed - Hibernate detects MySQL automatically)
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=false
+# Database access stays inside the service layer, not during page rendering
+spring.jpa.open-in-view=false
+
+# Run schema.sql and data.sql (sample data) on every startup, after Hibernate creates the tables
+spring.sql.init.mode=always
+spring.jpa.defer-datasource-initialization=true
+
+# Thymeleaf
+spring.thymeleaf.cache=false
+
+# Server
+server.port=8080
